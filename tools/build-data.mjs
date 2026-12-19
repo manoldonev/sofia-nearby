@@ -1,10 +1,10 @@
-// Builds data/network.json and data/metro.json from an extracted static GTFS feed.
+// Builds app/data/network.json and app/data/metro.json from an extracted static GTFS feed.
 // Usage: node tools/build-data.mjs <extracted-gtfs-dir> <as-of YYYY-MM-DD>
 // Feed: https://gtfs.sofiatraffic.bg/api/v1/static (CC BY 4.0)
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { stopCode } from "../js/model.js";
+import { stopCode } from "../app/js/model.js";
 
 const SURFACE_STOP_PREFIX = /^(A|TB|TM)/;
 const SURFACE_ROUTE_KINDS = { 0: "Tram", 3: "Bus", 11: "Trolley" };
@@ -131,8 +131,8 @@ const tables = Object.fromEntries(["stops", "routes", "trips", "stop_times", "ca
 const latin = latinNames(tables.translations);
 const network = buildNetwork(tables, latin, asOf);
 const metro = buildMetro(tables, latin, asOf);
-writeFileSync("data/network.json", JSON.stringify(network) + "\n");
-writeFileSync("data/metro.json", JSON.stringify(metro) + "\n");
+writeFileSync("app/data/network.json", JSON.stringify(network) + "\n");
+writeFileSync("app/data/metro.json", JSON.stringify(metro) + "\n");
 console.log(`network: ${network.stops.length} stops, ${Object.keys(network.routes).length} routes; metro: ${Object.keys(metro.platforms).length} platforms, ${metro.patterns.length} patterns, ${metro.trips.length} trips, ${metro.dateSets.length} date sets`);
 // The relay bundles network.json when it is deployed.
 console.log("Run npm test, then relay/deploy.sh, so the relay matches the new stops.");

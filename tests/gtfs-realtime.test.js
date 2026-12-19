@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseTripUpdates } from "../js/gtfs-realtime.js";
+import { parseTripUpdates } from "../app/js/gtfs-realtime.js";
 
 const varint = (value) => {
   const bytes = [];

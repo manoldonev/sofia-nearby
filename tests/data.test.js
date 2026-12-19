@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indexMetro, serviceDays } from "../js/metro.js";
-import { indexNetwork } from "../js/model.js";
-import { mapFrom, tilesAround } from "../js/streets.js";
+import { indexMetro, serviceDays } from "../app/js/metro.js";
+import { indexNetwork } from "../app/js/model.js";
+import { mapFrom, tilesAround } from "../app/js/streets.js";
 
-const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
+const read = (path) => JSON.parse(readFileSync(new URL(`../app/${path}`, import.meta.url)));
 const network = read("data/network.json");
 const metro = read("data/metro.json");
 

@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://sofia-nearby-feed.manol-donev.workers.dev https://gtfs.sofiatraffic.bg; base-uri 'none'; form-action 'self'; object-src 'none'">
   <title>Sofia Nearby</title>
-  <meta name="theme-color" content="#0f1720">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1720" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Live arrivals at the stops around you in Sofia, and the quickest way to where you are going.">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="app.css">
-  <link rel="preconnect" href="https://gtfs.sofiatraffic.bg" crossorigin>
+  <link rel="preconnect" href="https://sofia-nearby-feed.manol-donev.workers.dev" crossorigin>
   <link rel="modulepreload" href="js/view.js">
   <link rel="modulepreload" href="js/picker.js">
   <link rel="modulepreload" href="js/model.js">

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mapFrom, tilesAround } from "../js/streets.js";
+import { mapFrom, tilesAround } from "../app/js/streets.js";
 
 test("the tiles around a point cover the reach in every direction", () => {
   assert.deepEqual(tilesAround({ lat: 42.6955, lon: 23.3255 }, 400).sort(), ["2332_4269", "2333_4269"]);

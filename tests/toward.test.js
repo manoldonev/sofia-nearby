@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { indexMetro, nextMetroTrip, serviceDays } from "../js/metro.js";
-import { indexNetwork } from "../js/model.js";
-import { towardOptions } from "../js/toward.js";
+import { indexMetro, nextMetroTrip, serviceDays } from "../app/js/metro.js";
+import { indexNetwork } from "../app/js/model.js";
+import { towardOptions } from "../app/js/toward.js";
 
 // 10:00 in Sofia on a Saturday.
 const NOW = Date.UTC(2026, 11, 19, 8) / 1000;

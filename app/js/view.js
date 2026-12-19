@@ -424,7 +424,8 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
     document.documentElement.style.setProperty("--header-height", `${pinned.offsetHeight + HEADER_GAP_PX}px`);
   }).observe(pinned);
 
-  const scrollToStop = (code) => document.getElementById(cardId(code))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const scrollToStop = (code) => document.getElementById(cardId(code))?.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
 
   const select = (target) => {
     const element = target.closest("[data-code]");

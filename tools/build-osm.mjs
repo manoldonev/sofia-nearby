@@ -1,5 +1,5 @@
-// Builds data/places.json (named places, so a rough destination like "Мегапарк" resolves
-// offline) and data/streets/<x>_<y>.json (simplified streets and parks for the sketch map)
+// Builds app/data/places.json (named places, so a rough destination like "Мегапарк" resolves
+// offline) and app/data/streets/<x>_<y>.json (simplified streets and parks for the sketch map)
 // from an OpenStreetMap extract. Data © OpenStreetMap contributors, ODbL.
 //
 // Usage: node tools/build-osm.mjs <sofia.osm.pbf>
@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // The app loads the tiles that overlap its sketch, so the tiling is the app's own.
-import { COORDINATE_SCALE, TILE_DEGREES } from "../js/streets.js";
+import { COORDINATE_SCALE, TILE_DEGREES } from "../app/js/streets.js";
 
 const PLACE_FILTERS = [
   "nwr/place=suburb,quarter,neighbourhood,village,locality,square",
@@ -154,13 +154,13 @@ if (!input) {
 const workDir = mkdtempSync(join(tmpdir(), "sofia-osm-"));
 try {
   const places = buildPlaces(osmiumGeoJson(input, PLACE_FILTERS, workDir, "places"));
-  writeFileSync("data/places.json", JSON.stringify({ source: "© OpenStreetMap contributors, ODbL", places }) + "\n");
+  writeFileSync("app/data/places.json", JSON.stringify({ source: "© OpenStreetMap contributors, ODbL", places }) + "\n");
 
   const tiles = buildStreetTiles(osmiumGeoJson(input, [`w/highway=${Object.keys(STREET_KINDS).join(",")}`], workDir, "streets"));
   addAreas(tiles, osmiumGeoJson(input, [AREA_FILTER], workDir, "areas"));
-  rmSync("data/streets", { recursive: true, force: true });
-  mkdirSync("data/streets");
-  for (const [tile, content] of tiles) writeFileSync(`data/streets/${tile}.json`, JSON.stringify(content));
+  rmSync("app/data/streets", { recursive: true, force: true });
+  mkdirSync("app/data/streets");
+  for (const [tile, content] of tiles) writeFileSync(`app/data/streets/${tile}.json`, JSON.stringify(content));
   console.log(`places: ${places.length}; street tiles: ${tiles.size}`);
 } finally {
   rmSync(workDir, { recursive: true, force: true });

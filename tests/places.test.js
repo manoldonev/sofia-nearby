@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { indexMetro } from "../js/metro.js";
-import { indexNetwork } from "../js/model.js";
-import { buildPlaceIndex, destinationLink, parseDestinationLink, romanize, searchPlaces } from "../js/places.js";
+import { indexMetro } from "../app/js/metro.js";
+import { indexNetwork } from "../app/js/model.js";
+import { buildPlaceIndex, destinationLink, parseDestinationLink, romanize, searchPlaces } from "../app/js/places.js";
 
-const read = (file) => JSON.parse(readFileSync(new URL(`../data/${file}`, import.meta.url)));
+const read = (file) => JSON.parse(readFileSync(new URL(`../app/data/${file}`, import.meta.url)));
 const index = buildPlaceIndex({ network: indexNetwork(read("network.json")), metro: indexMetro(read("metro.json")), osmPlaces: read("places.json").places });
 const here = { lat: 42.6977, lon: 23.3219 };
 const top = (query) => searchPlaces(index, query, here)[0];

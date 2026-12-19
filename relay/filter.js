@@ -1,5 +1,5 @@
-import { distanceMeters } from "../js/geo.js";
-import { stopCode } from "../js/model.js";
+import { distanceMeters } from "../app/js/geo.js";
+import { stopCode } from "../app/js/model.js";
 
 // Covers the app's widest walk to a stop, the distance it moves before asking again and the
 // error of a position rounded to 0.01°; tests/session.test.js holds the sum.

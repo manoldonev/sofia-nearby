@@ -24,7 +24,7 @@ test("accepts only points near Sofia", () => {
 });
 
 test("the app accepts only a relay answer of the expected shape, size and time", async () => {
-  const { isRelayFeed } = await import("../js/model.js");
+  const { isRelayFeed } = await import("../app/js/model.js");
   const now = 1797700000;
   const good = { timestamp: now - 20, trips: [trip("A1", "A0001", "A0002")] };
   assert.equal(isRelayFeed(good, now), true);
@@ -39,7 +39,7 @@ test("the app accepts only a relay answer of the expected shape, size and time",
 });
 
 test("a broken time in the feed is treated as unknown instead of reaching the board", async () => {
-  const { withStopCodes } = await import("../js/model.js");
+  const { withStopCodes } = await import("../app/js/model.js");
   const now = 1797700000;
   const [{ stops }] = withStopCodes([{ routeId: "A1", stopTimes: [{ stopId: "A1", time: -1e300 }, { stopId: "A2", time: 2 ** 64 }, { stopId: "A3", time: now + 60 }] }], now);
   assert.deepEqual(stops.map((stop) => stop.time), [0, 0, now + 60]);
