@@ -100,11 +100,12 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
         active && html("span", { class: "destination-active" },
           html("span", { class: "destination-label" }, "To ", localName(active.label)),
           html("button", { type: "button", "data-action": "clear", "aria-label": "Clear destination" }, "✕")),
+        // Search comes before the chips, so a long row never scrolls it out of view.
+        html("button", { type: "button", class: "chip where-to", "data-action": "open" }, active ? "Elsewhere…" : "Where to?"),
         ...shownChips
           .map((chip, index) => [chip, index])
           .filter(([chip]) => !active || chip.label !== active.label)
           .map(([chip, index]) => html("button", { type: "button", class: classes("chip", chip.kind), "data-chip": index }, localName(chip.label))),
-        html("button", { type: "button", class: "chip where-to", "data-action": "open" }, active ? "Elsewhere…" : "Where to?"),
       ]));
       saved.replaceChildren(...places.map((place, index) =>
         html("li", {},

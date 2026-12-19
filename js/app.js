@@ -25,6 +25,8 @@ const HORIZON_S = 3600;
 // A smaller move than this, or than half the GPS accuracy, is jitter and leaves the board alone.
 const BOARD_MOVE_THRESHOLD_M = 25;
 const FEED_MIN_AGE_ON_RETURN_S = 20;
+// Location is paused while the page is hidden: an older fix may be somewhere else by now.
+const POSITION_OLD_ON_RETURN_S = 60;
 // With the screen left on and untouched, the 437 KB feed is fetched half as often.
 const IDLE_AFTER_S = 120;
 const IDLE_FEED_INTERVAL_S = 60;
@@ -195,8 +197,9 @@ function watchLocation() {
   navigator.geolocation.watchPosition(
     ({ coords }) => {
       const first = !state.position;
-      state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
+      state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: nowSeconds() };
       state.locationProblem = null;
+      state.positionOld = false;
       if (first) showDestinations();
       const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
       const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
@@ -219,6 +222,7 @@ function renderStatus(now) {
   const age = feedAgeSeconds(now);
   view.showStatus(describeStatus({
     accuracy: state.position?.accuracy,
+    positionAgeSeconds: state.position && (state.positionOld || state.locationProblem) ? Math.round(now - state.position.at) : undefined,
     feedError: state.feedError,
     feedAgeSeconds: age,
     stale: age !== undefined && feedIsStale(age),
@@ -285,6 +289,7 @@ const whileVisible = (update) => () => {
 // absolute times, so the board says it is updating rather than that live data is gone.
 function onReturn() {
   state.lastInteraction = nowSeconds();
+  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) state.positionOld = true;
   if (state.networkError) {
     state.networkError = null;
     loadData().then(() => {

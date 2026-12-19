@@ -31,16 +31,20 @@ export const formatMinutes = (seconds) => `${Math.max(0, Math.round(seconds / 60
 
 export const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
-export function describeStatus({ accuracy, feedError, feedAgeSeconds, stale }) {
+// `positionAgeSeconds` is set only when the fix may no longer be where you are.
+export function describeStatus({ accuracy, positionAgeSeconds, feedError, feedAgeSeconds, stale }) {
   const rough = accuracy > ROUGH_ACCURACY_M;
-  const location = accuracy === undefined ? "Locating…" : `GPS ${rough ? "rough, " : ""}±${Math.round(accuracy)} m`;
+  const oldFix = positionAgeSeconds !== undefined;
+  const location = accuracy === undefined ? "Locating…"
+    : oldFix ? `GPS from ${formatAgeSeconds(positionAgeSeconds)} ago, finding you…`
+      : `GPS ${rough ? "rough, " : ""}±${Math.round(accuracy)} m`;
   const age = feedAgeSeconds === undefined ? "" : `${formatAgeSeconds(feedAgeSeconds)} old`;
   if (feedError) {
     const lastUpdate = age ? `, last update ${age}` : "";
     return { text: `${location} · Live data failed (${feedError})${lastUpdate}`, problem: true };
   }
-  if (!age) return { text: `${location} · loading live data…`, problem: false };
-  return { text: `${location} · live data ${age}`, problem: stale };
+  if (!age) return { text: `${location} · loading live data…`, problem: oldFix };
+  return { text: `${location} · live data ${age}`, problem: stale || oldFix };
 }
 
 // `code` is a GeolocationPositionError code, or undefined when the browser has no geolocation.

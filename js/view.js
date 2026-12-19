@@ -109,6 +109,7 @@ function stopRef({ code, name }) {
 function transitOption(option, now) {
   const { route, headsign, board, metro, surface } = option;
   const next = metro ?? surface;
+  const exit = (next ?? option).alight;
   const title = next
     ? [`${sentence(route.kind)} to `, localName(titleCase(next.board.name)), `, then ${next.route.name} to `, localName(titleCase(next.headsign))]
     : [`${sentence(route.kind)} to `, localName(titleCase(headsign))];
@@ -125,6 +126,7 @@ function transitOption(option, now) {
       html("span", { class: "option-title" }, title),
       html("span", { class: "option-detail" },
         stopRef(board), ` · ${formatMinutes(board.walk)} walk`, board.toward && [" · toward ", localName(titleCase(board.toward))]),
+      html("span", { class: "option-detail" }, "get off at ", localName(titleCase(exit.name)), ` · ${formatMinutes(exit.walk)} walk`),
       html("span", { class: "option-detail" },
         option.hurry
           ? html("strong", { class: "leave-now" }, "Leave now")
@@ -316,7 +318,7 @@ function sketch({ cards, quiet, frame, selected, destination, destinationOffset,
   const stopBoxes = placed.toReversed().map(({ stop, at, x, y }) => {
     return svg("g", {
       class: classes("sketch-stop", selected === stop.code && "selected"),
-      "aria-pressed": String(selected === stop.code),
+      "aria-current": selected === stop.code ? "true" : undefined,
       "data-code": stop.code,
       "data-scroll": "",
       role: "button",
@@ -409,7 +411,7 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
     onSelectStop(code);
     if (element.hasAttribute("data-scroll")) scrollToStop(code);
     // From an option, the reader goes on to that stop's departures.
-    if (element.matches(".option")) document.getElementById(`${cardId(code)}-name`)?.focus({ preventScroll: true });
+    if (element.matches(".option, .sketch-stop")) document.getElementById(`${cardId(code)}-name`)?.focus({ preventScroll: true });
   };
 
   chips.addEventListener("click", (event) => {

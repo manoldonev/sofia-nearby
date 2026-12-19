@@ -35,6 +35,7 @@ test("the status shows the data's age and flags a failed or stale feed", () => {
     { text: "GPS ±8 m · Live data failed (timed out), last update 15 min old", problem: true });
   assert.deepEqual(describeStatus({ accuracy: 8 }), { text: "GPS ±8 m · loading live data…", problem: false });
   assert.deepEqual(describeStatus({ accuracy: 240, feedAgeSeconds: 14, stale: false }), { text: "GPS rough, ±240 m · live data 14 s old", problem: false });
+  assert.deepEqual(describeStatus({ accuracy: 8, positionAgeSeconds: 150, feedAgeSeconds: 14, stale: false }), { text: "GPS from 3 min ago, finding you… · live data 14 s old", problem: true });
 });
 
 test("a location timeout is not reported as blocked permission", () => {
