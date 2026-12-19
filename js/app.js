@@ -16,6 +16,9 @@ const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
 // The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
 const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations" };
+// Earlier versions used bare keys; their values are copied over once, and left in place in
+// case another site on the origin owns a key of the same name.
+const LEGACY_KEYS = { [StorageKey.RADIUS]: "radius", [StorageKey.PLACES]: "places", [StorageKey.RECENTS]: "recentDestinations" };
 const MAX_PLACES = 6;
 const MAX_RECENTS = 3;
 const FEED_REFRESH_MS = 30_000;
@@ -29,7 +32,7 @@ const FEED_MIN_AGE_ON_RETURN_S = 20;
 // Storage throws when the browser blocks it; settings then last only for this visit.
 function readStored(key, fallback) {
   try {
-    const value = localStorage.getItem(key);
+    const value = localStorage.getItem(key) ?? localStorage.getItem(LEGACY_KEYS[key]);
     return value === null ? fallback : JSON.parse(value);
   } catch {
     return fallback;
@@ -71,6 +74,9 @@ const state = {
   places: readStoredPlaces(StorageKey.PLACES),
   recents: readStoredPlaces(StorageKey.RECENTS),
 };
+writeStored(StorageKey.RADIUS, state.radius);
+writeStored(StorageKey.PLACES, state.places);
+writeStored(StorageKey.RECENTS, state.recents);
 
 const view = createView({
   radii: RADII,
