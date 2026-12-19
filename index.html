@@ -26,6 +26,21 @@ button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 main{padding:12px 12px 24px;max-width:640px;margin:0 auto}
 .stop{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px}
 .stop.none{opacity:.6}
+.stop{scroll-margin-top:130px}
+.stop.hl{box-shadow:0 0 0 2px var(--accent)}
+.toward{font-size:13px;color:var(--soft);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.radar{display:block;width:min(100%,280px);margin:0 auto 12px}
+.radar text{font-size:9px;fill:var(--soft)}
+.radar .live text{font-size:8px;font-weight:700;fill:var(--bg)}
+.num{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:var(--accent);color:var(--bg);font-size:12px;font-weight:700;text-align:center;align-self:center}
+.radar .ring{fill:none;stroke:var(--line)}
+.radar .half{stroke-dasharray:3 3}
+.radar .acc{fill:var(--accent);opacity:.15}
+.radar .me{fill:var(--accent);stroke:var(--bg);stroke-width:2}
+.radar .p{fill:var(--accent)}
+.radar .quiet .p{fill:var(--bg);stroke:var(--soft)}
+.radar .hl .p{stroke:var(--ink);stroke-width:2}
+.radar .live{cursor:pointer}
 .head{display:flex;align-items:baseline;gap:8px}
 .name{font-weight:650;font-size:17px;flex:1;min-width:0}
 .code{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
@@ -60,7 +75,7 @@ const D = JSON.parse(document.getElementById("data").textContent);
 const NAME = new Map(D.stops.map(s => [s[0], s[1]]));
 const $ = id => document.getElementById(id);
 let pos = null, feed = null, feedAt = 0, feedErr = null, busy = false;
-let radius = 500;
+let radius = 500, sel = null;
 try { radius = +localStorage.getItem("radius") || 500; } catch (e) {}
 
 // --- minimal protobuf reader for GTFS-realtime TripUpdates ---
@@ -114,36 +129,56 @@ const title = s => s.toLowerCase().replace(/(^|[\s.\-"(„])(\p{L})/gu, (m, a, c
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function nearby() {
-  const all = D.stops.map(s => ({ code: s[0], name: s[1], m: meters(pos.lat, pos.lon, s[2], s[3]), dir: compass(pos.lat, pos.lon, s[2], s[3]) }))
+  const all = D.stops.map(s => ({ code: s[0], name: s[1], lat: s[2], lon: s[3], m: meters(pos.lat, pos.lon, s[2], s[3]), dir: compass(pos.lat, pos.lon, s[2], s[3]) }))
     .sort((a, b) => a.m - b.m);
   const inside = all.filter(s => s.m <= radius);
   return { stops: inside.length ? inside : all.slice(0, 3), widened: !inside.length };
 }
 function arrivals(codes, now) {
-  const by = new Map(codes.map(c => [c, new Map()]));
-  if (!feed) return by;
+  const by = new Map(codes.map(c => [c, new Map()])), toward = new Map(codes.map(c => [c, new Map()]));
+  if (!feed) return { by, toward };
   for (const t of feed.trips) {
     const last = t.stops[t.stops.length - 1][0];
     for (let i = 0; i < t.stops.length - 1; i++) {       // skip the terminus: nobody boards there
       const [code, at] = t.stops[i], rows = by.get(code);
-      if (!rows || !at || at < now - 30 || at > now + HORIZON_S) continue;
+      if (!rows) continue;
+      const here = NAME.get(code), next = t.stops.slice(i + 1).map(x => NAME.get(x[0])).find(n => n && n !== here);
+      if (next) toward.get(code).set(next, (toward.get(code).get(next) || 0) + 1);
+      if (!at || at < now - 30 || at > now + HORIZON_S) continue;
       const key = t.route + ">" + last;
       if (!rows.has(key)) rows.set(key, { route: t.route, to: NAME.get(last) || "", times: [] });
       rows.get(key).times.push(at);
     }
   }
-  return by;
+  return { by, toward };
+}
+function radar(stops, num, scale) {
+  const k = Math.PI / 180, u = 100 / scale;
+  const order = [...stops].sort((a, b) => (num.get(b.code) || 1e9) - (num.get(a.code) || 1e9));
+  const dots = order.map(s => {
+    const x = (s.lon - pos.lon) * k * Math.cos(pos.lat * k) * 6371000 * u, y = -(s.lat - pos.lat) * k * 6371000 * u;
+    const n = num.get(s.code), cx = x.toFixed(1), cy = y.toFixed(1);
+    if (!n) return `<g class="quiet"><circle class="p" cx="${cx}" cy="${cy}" r="2.5"/></g>`;
+    return `<g class="live${s.code === sel ? " hl" : ""}" data-code="${esc(s.code)}"><circle cx="${cx}" cy="${cy}" r="11" fill="transparent"/>` +
+      `<circle class="p" cx="${cx}" cy="${cy}" r="7"/><text x="${cx}" y="${(y + 3).toFixed(1)}" text-anchor="middle">${n}</text></g>`;
+  }).join("");
+  return `<svg class="radar" id="radar" viewBox="-112 -112 224 224" role="img" aria-label="Stops around you, north up">` +
+    `<circle class="ring" r="100"/><circle class="ring half" r="50"/>` +
+    `<text x="0" y="-103" text-anchor="middle">N</text><text x="73" y="80">${Math.round(scale)} m</text>` +
+    `<circle class="acc" r="${Math.min(100, pos.acc * u).toFixed(1)}"/>${dots}<circle class="me" r="5"/></svg>`;
 }
 function render() {
   const now = Date.now() / 1000;
   status(now);
   if (!pos) return;
-  const { stops, widened } = nearby(), by = arrivals(stops.map(s => s.code), now);
+  const { stops, widened } = nearby(), { by, toward } = arrivals(stops.map(s => s.code), now);
   let html = widened ? `<div class="msg">No stops within ${radius} m. Showing the 3 nearest.</div>` : "";
-  const quiet = [];
+  const quiet = [], num = new Map();
   for (const s of stops) {
     const rows = [...by.get(s.code).values()];
     if (feed && !rows.length) { quiet.push(s); continue; }
+    num.set(s.code, num.size + 1);
+    const dirs = [...toward.get(s.code)].sort((a, b) => b[1] - a[1]).slice(0, 2).map(d => esc(title(d[0])));
     rows.forEach(r => r.times.sort((a, b) => a - b));
     rows.sort((a, b) => a.times[0] - b.times[0]);
     const body = rows.map(r => {
@@ -153,13 +188,14 @@ function render() {
       return `<div class="row"><span class="badge" style="background:#${R[1]};color:#${R[2]}" aria-label="${esc(R[3])} ${esc(R[0])}">${esc(R[0])}</span>` +
         `<span class="to">${esc(R[3])} to ${esc(title(r.to))}</span><span class="times">${txt}${/\d$/.test(txt) ? " <small>min</small>" : ""}</span></div>`;
     }).join("");
-    html += `<section class="stop${rows.length ? "" : " none"}"><div class="head"><span class="name">${esc(title(s.name))}</span>` +
+    html += `<section class="stop${rows.length ? "" : " none"}${s.code === sel ? " hl" : ""}" id="s-${esc(s.code)}" data-code="${esc(s.code)}"><div class="head"><span class="num">${num.get(s.code)}</span><span class="name">${esc(title(s.name))}</span>` +
       `<span class="code">${esc(s.code)}</span><span class="dist">${Math.round(s.m / 10) * 10} m ${s.dir}</span></div>` +
+      (dirs.length ? `<div class="toward">toward ${dirs.join(" · ")}</div>` : "") +
       (body || `<div class="empty">Loading arrivals…</div>`) + `</section>`;
   }
   if (quiet.length) html += `<section class="stop none"><div class="name">${quiet.length} more ${quiet.length === 1 ? "stop" : "stops"} with no live arrivals in the next hour</div>` +
     `<div class="empty">${quiet.map(s => esc(title(s.name)) + " " + esc(s.code) + " (" + Math.round(s.m / 10) * 10 + " m)").join(" · ")}</div></section>`;
-  $("list").innerHTML = html;
+  $("list").innerHTML = radar(stops, num, widened ? Math.max(...stops.map(s => s.m)) * 1.1 : radius) + html;
 }
 function status(now) {
   const parts = [];
@@ -200,6 +236,11 @@ $("chips").addEventListener("click", e => {
   const r = +e.target.dataset.r; if (!r) return;
   radius = r; try { localStorage.setItem("radius", r); } catch (x) {}
   chips(); render();
+});
+$("list").addEventListener("click", e => {
+  const el = e.target.closest("[data-code]"); if (!el) return;
+  sel = el.dataset.code; render();
+  if (el.closest("#radar")) $("s-" + sel)?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 $("refresh").addEventListener("click", load);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
