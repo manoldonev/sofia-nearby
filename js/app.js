@@ -13,7 +13,7 @@ import { createView } from "./view.js";
 const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
 // Compressed and cut to the trips near you and your destination; the official feed above is
 // the fallback. Positions are sent rounded to 0.01° (about 1 km).
-const RELAY_URL = "";
+const RELAY_URL = "https://sofia-nearby-feed.manol-donev.workers.dev";
 // The relay's area reaches 1.6 km; moving this far from where it was asked fetches again.
 const RELAY_REASK_M = 500;
 const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };

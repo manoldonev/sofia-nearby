@@ -7,7 +7,12 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
 ## How it works
 
 - `js/app.js` owns the state: it watches the GPS position, polls the live feed every 30 s while
-  the page is visible, and re-renders.
+  the page is visible and in use (polling stops after two minutes without a touch), and
+  re-renders.
+- `relay/` is a Cloudflare Worker that serves the live feed gzipped and cut to the trips passing
+  near the phone and its destination, a few KB instead of the official ~0.5 MB file. The app
+  sends positions rounded to 0.01° and falls back to the official feed when the relay fails.
+  Deploy it with `npx wrangler deploy` from `relay/`.
 - `js/gtfs-realtime.js` decodes the GTFS-realtime TripUpdates feed (protobuf).
 - `js/model.js` holds the pure logic: nearby stops, departures per stop, and each stop's
   direction (the next stop with a different name).
