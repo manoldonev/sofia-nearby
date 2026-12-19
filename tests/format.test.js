@@ -36,6 +36,7 @@ test("the status shows the data's age and flags a failed or stale feed", () => {
   assert.deepEqual(describeStatus({ accuracy: 8 }), { text: "GPS ±8 m · loading live data…", problem: false });
   assert.deepEqual(describeStatus({ accuracy: 240, feedAgeSeconds: 14, stale: false }), { text: "GPS rough, ±240 m · live data 14 s old", problem: false });
   assert.deepEqual(describeStatus({ accuracy: 8, positionAgeSeconds: 150, feedAgeSeconds: 14, stale: false }), { text: "GPS from 3 min ago, finding you… · live data 14 s old", problem: true });
+  assert.deepEqual(describeStatus({ accuracy: 8, feedAgeSeconds: 400, stale: true, paused: true }), { text: "GPS ±8 m · live data 7 min old, paused · tap to update", problem: false });
   assert.deepEqual(describeStatus({ accuracy: 8, locationBlocked: true, feedAgeSeconds: 14, stale: false }), { text: "Location blocked, showing the last fix · live data 14 s old", problem: true });
 });
 

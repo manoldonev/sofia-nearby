@@ -11,6 +11,11 @@ import { towardOptions, warmTransferHubs } from "./toward.js";
 import { createView } from "./view.js";
 
 const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
+// Compressed and cut to the trips near you and your destination; the official feed above is
+// the fallback. Positions are sent rounded to 0.01° (about 1 km).
+const RELAY_URL = "";
+// The relay's area reaches 1.6 km; moving this far from where it was asked fetches again.
+const RELAY_REASK_M = 500;
 const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };
 const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
@@ -32,9 +37,11 @@ const BOARD_MOVE_THRESHOLD_M = 25;
 const FEED_MIN_AGE_ON_RETURN_S = 20;
 // Location is paused while the page is hidden: an older fix may be somewhere else by now.
 const POSITION_OLD_ON_RETURN_S = 60;
-// With the screen left on and untouched, the 437 KB feed is fetched half as often.
+// The feed is one uncompressed file for the whole city (about 0.5 MB). With the screen left on
+// and untouched, polling stops; a touch or a return fetches again at once.
 const IDLE_AFTER_S = 120;
-const IDLE_FEED_INTERVAL_S = 60;
+// Data Saver on: polling stops sooner.
+const IDLE_AFTER_SAVE_DATA_S = 45;
 
 // Storage throws when the browser blocks it; settings then last only for this visit.
 function readStored(key, fallback) {
@@ -93,6 +100,7 @@ const state = {
   locationProblem: null,
   trips: null,
   feedTimestamp: 0,
+  feedFor: null,
   fetchedAt: 0,
   feedError: null,
   fetching: false,
@@ -165,6 +173,7 @@ function setDestination(destination) {
   }
   history.replaceState(null, "", destination ? destinationLink(destination) : location.pathname + location.search);
   showDestinations();
+  refreshFeedIfAreaChanged();
   render();
   if (destination && !view.focusOptions()) picker.focusBar();
 }
@@ -202,15 +211,47 @@ function announceFeedChange(hadError) {
   view.announce(state.feedError ? "Live data failed. Arrival times may be out of date." : "Live data is back.");
 }
 
+const roundPoint = ({ lat, lon }) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+
+function feedArea() {
+  if (!RELAY_URL || !state.position) return null;
+  return { near: roundPoint(state.position), to: state.destination ? roundPoint(state.destination) : "", position: state.position };
+}
+
+async function fetchFromRelay(area) {
+  const query = new URLSearchParams({ near: area.near, ...(area.to && { to: area.to }) });
+  const response = await fetchOk(`${RELAY_URL}/v1/trips?${query}`, { cache: "no-store", signal: AbortSignal.timeout(FEED_TIMEOUT_MS / 2) });
+  return { ...(await response.json()), area };
+}
+
+async function fetchWholeFeed() {
+  const response = await fetchOk(FEED_URL, { cache: "no-store", signal: AbortSignal.timeout(FEED_TIMEOUT_MS) });
+  return parseTripUpdates(new Uint8Array(await response.arrayBuffer()));
+}
+
+// A relay answer covers one area and one destination; leaving either asks again.
+function feedNeedsNewArea() {
+  if (!state.feedFor || !state.position) return false;
+  const destination = state.destination ? roundPoint(state.destination) : "";
+  return destination !== state.feedFor.to || distanceMeters(state.feedFor.position, state.position) > RELAY_REASK_M;
+}
+
+function refreshFeedIfAreaChanged() {
+  if (feedNeedsNewArea()) refreshFeed();
+}
+
 async function refreshFeed() {
   if (state.fetching) return;
+  // With the relay, the first download waits for a position instead of taking the whole city.
+  if (RELAY_URL && !state.position) return;
   const hadError = Boolean(state.feedError);
   state.fetching = true;
   state.fetchStartedAt = nowSeconds();
   view.setRefreshing(true);
   try {
-    const response = await fetchOk(FEED_URL, { cache: "no-store", signal: AbortSignal.timeout(FEED_TIMEOUT_MS) });
-    const feed = parseTripUpdates(new Uint8Array(await response.arrayBuffer()));
+    const area = feedArea();
+    const feed = (area && await fetchFromRelay(area).catch(() => null)) ?? await fetchWholeFeed();
+    state.feedFor = feed.area ?? null;
     state.trips = withStopCodes(feed.trips);
     state.feedTimestamp = feed.timestamp;
     state.fetchedAt = nowSeconds();
@@ -223,6 +264,8 @@ async function refreshFeed() {
   }
   announceFeedChange(hadError);
   render();
+  // A move or a new destination during the download asked for nothing; ask now.
+  refreshFeedIfAreaChanged();
 }
 
 function watchLocation() {
@@ -244,6 +287,8 @@ function watchLocation() {
     if (first || wasOld) showDestinations();
     const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
     const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
+    if (first && RELAY_URL && !state.trips) refreshFeed();
+    else refreshFeedIfAreaChanged();
     if (moved) render();
     else renderStatus(nowSeconds());
   };
@@ -290,11 +335,13 @@ function renderStatus(now) {
     feedError: state.feedError,
     feedAgeSeconds: age,
     stale: age !== undefined && feedIsStale(age),
+    paused: !state.fetching && feedPaused(now),
   }));
 }
 
 function liveDataNotice() {
   if (state.fetching) return state.trips ? "Updating live data…" : "Loading arrivals…";
+  if (state.trips && feedPaused(nowSeconds())) return "Paused to save data. Tap anywhere to update.";
   return state.trips || state.feedError ? "Live data unavailable. Showing stops only." : "Loading arrivals…";
 }
 
@@ -365,11 +412,22 @@ function onReturn() {
   render();
 }
 
+const feedPaused = (now) => now - state.lastInteraction > (navigator.connection?.saveData ? IDLE_AFTER_SAVE_DATA_S : IDLE_AFTER_S);
+
 function pollFeed() {
   const now = nowSeconds();
-  const idle = now - state.lastInteraction > IDLE_AFTER_S;
-  if (idle && now - state.fetchStartedAt < IDLE_FEED_INTERVAL_S) return;
+  if (feedPaused(now)) {
+    renderStatus(now);
+    return;
+  }
   refreshFeed();
+}
+
+function onInteraction() {
+  const now = nowSeconds();
+  const wasPaused = feedPaused(now);
+  state.lastInteraction = now;
+  if (wasPaused && !state.fetching && now - state.fetchStartedAt >= FEED_MIN_AGE_ON_RETURN_S) refreshFeed();
 }
 
 function scheduleUpdates() {
@@ -378,7 +436,7 @@ function scheduleUpdates() {
     const destination = destinationFromLink(location.hash, state.places);
     if (destination) setDestination(destination);
   });
-  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { state.lastInteraction = nowSeconds(); }, { passive: true });
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, onInteraction, { passive: true });
   setInterval(whileVisible(pollFeed), FEED_REFRESH_MS);
   setInterval(whileVisible(render), CLOCK_TICK_MS);
 }
