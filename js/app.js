@@ -69,6 +69,7 @@ const state = {
   feedError: null,
   fetching: false,
   lastInteraction: Date.now() / 1000,
+  fetchStartedAt: 0,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
   destination: parseDestinationLink(location.hash),
@@ -103,6 +104,7 @@ const picker = createPicker({
     state.places = [...state.places.filter((p) => p.label !== label), place].slice(-MAX_PLACES);
     writeStored(StorageKey.PLACES, state.places);
     showDestinations();
+    view.announce(`Saved ${place.label}`, "picker-announcer");
   },
   onRemovePlace(index) {
     state.places = state.places.filter((_, i) => i !== index);
@@ -165,6 +167,7 @@ async function refreshFeed() {
   if (state.fetching) return;
   const hadError = Boolean(state.feedError);
   state.fetching = true;
+  state.fetchStartedAt = nowSeconds();
   view.setRefreshing(true);
   try {
     const response = await fetchOk(FEED_URL, { cache: "no-store", signal: AbortSignal.timeout(FEED_TIMEOUT_MS) });
@@ -296,7 +299,7 @@ function onReturn() {
 function pollFeed() {
   const now = nowSeconds();
   const idle = now - state.lastInteraction > IDLE_AFTER_S;
-  if (idle && now - state.fetchedAt < IDLE_FEED_INTERVAL_S) return;
+  if (idle && now - state.fetchStartedAt < IDLE_FEED_INTERVAL_S) return;
   refreshFeed();
 }
 

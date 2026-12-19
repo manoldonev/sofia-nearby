@@ -30,6 +30,10 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
     onPick(destination);
   };
   const focusBar = () => bar.querySelector(".where-to")?.focus();
+  // Saving or removing rebuilt the bar while the dialog was open, so its opener is gone.
+  dialog.addEventListener("close", () => {
+    if (!bar.contains(document.activeElement)) focusBar();
+  });
 
   bar.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -93,7 +97,7 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
       bar.replaceChildren(...present([
         active && html("span", { class: "destination-active" },
           html("span", { class: "destination-label" }, "To ", localName(active.label)),
-          html("button", { type: "button", "data-action": "clear", "aria-label": `Clear destination ${active.label}` }, "✕")),
+          html("button", { type: "button", "data-action": "clear", "aria-label": "Clear destination" }, "✕")),
         ...shownChips
           .map((chip, index) => [chip, index])
           .filter(([chip]) => !active || chip.label !== active.label)
@@ -103,7 +107,8 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
       saved.replaceChildren(...places.map((place, index) =>
         html("li", {},
           html("button", { type: "button", class: "place", "data-index": index }, localName(place.label)),
-          html("button", { type: "button", class: "remove", "data-action": "remove", "data-index": index, "aria-label": `Remove ${place.label}` }, "✕"))));
+          html("button", { type: "button", class: "remove", "data-action": "remove", "data-index": index },
+            html("span", { "aria-hidden": "true" }, "✕"), html("span", { class: "sr-only" }, "Remove "), localName(place.label, { class: "sr-only" })))));
       if (places.length === 0) saved.replaceChildren(html("li", { class: "note" }, "None yet. Save a spot below while you are there."));
       saveForm.querySelector("button").disabled = !canSaveHere;
     },
