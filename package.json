@@ -1,0 +1,8 @@
+{
+  "name": "sofia-nearby",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

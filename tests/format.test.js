@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { describeLocationError, describeStatus, formatWaits, titleCase } from "../js/format.js";
+
+test("stop names in capitals read as title case, after spaces, dots and quotes too", () => {
+  assert.equal(titleCase("ПЛ. СВ. НЕДЕЛЯ"), "Пл. Св. Неделя");
+  assert.equal(titleCase("Ж.К. КРАСНА ПОЛЯНА"), "Ж.К. Красна Поляна");
+  assert.equal(titleCase("КВ. МАНАСТИРСКИ ЛИВАДИ - ЗАПАД"), "Кв. Манастирски Ливади - Запад");
+});
+
+test("waits show whole minutes, the first as now when it is under a minute", () => {
+  assert.deepEqual(formatWaits([1030, 1300, 1900, 2500], 1000), { text: "now · 5 · 15", showMinuteUnit: true });
+  assert.deepEqual(formatWaits([1030], 1000), { text: "now", showMinuteUnit: false });
+  assert.deepEqual(formatWaits([970, 1240], 1000), { text: "now · 4", showMinuteUnit: true });
+});
+
+test("the status shows the data's age and flags a failed or stale feed", () => {
+  assert.deepEqual(describeStatus({ accuracy: 12.4, feedAgeSeconds: 14, stale: false }), { text: "GPS ±12 m · live data 14 s old", problem: false });
+  assert.deepEqual(describeStatus({ feedAgeSeconds: 600, stale: true }), { text: "Locating… · live data 10 min old", problem: true });
+  assert.deepEqual(describeStatus({ accuracy: 8, feedError: "HTTP 503" }), { text: "GPS ±8 m · Live data failed (HTTP 503)", problem: true });
+  assert.deepEqual(describeStatus({ accuracy: 8, feedError: "timed out", feedAgeSeconds: 900, stale: true }),
+    { text: "GPS ±8 m · Live data failed (timed out), last update 15 min old", problem: true });
+  assert.deepEqual(describeStatus({ accuracy: 8 }), { text: "GPS ±8 m · loading live data…", problem: false });
+});
+
+test("a location timeout is not reported as blocked permission", () => {
+  assert.match(describeLocationError(1), /blocked/);
+  assert.doesNotMatch(describeLocationError(3), /blocked|settings/);
+  assert.match(describeLocationError(undefined), /cannot share/);
+});

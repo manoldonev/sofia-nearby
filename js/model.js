@@ -1,0 +1,126 @@
+import { compassPoint, offsetMeters } from "./geo.js";
+
+// Bus (A), trolleybus (TB) and tram (TM) platforms of one stop share a numeric code.
+const STOP_ID_PREFIX = /^[A-Z]+/i;
+const ARRIVAL_GRACE_S = 30;
+const STALE_FEED_S = 300;
+const FALLBACK_STOP_COUNT = 3;
+const WIDENED_RADAR_PADDING = 1.1;
+const UNKNOWN_ROUTE = { color: "666666", textColor: "FFFFFF", kind: "" };
+
+export const stopCode = (stopId) => stopId.replace(STOP_ID_PREFIX, "");
+
+export const feedIsStale = (ageSeconds) => ageSeconds > STALE_FEED_S;
+
+export function indexNetwork({ asOf, stops, routes }) {
+  return { asOf, stops, routes, stopNames: new Map(stops.map((stop) => [stop.code, stop.name])) };
+}
+
+export function withStopCodes(trips) {
+  return trips.map(({ routeId, stopTimes }) => ({
+    routeId,
+    stops: stopTimes.map(({ stopId, time }) => ({ code: stopCode(stopId), time })),
+  }));
+}
+
+// Each returned stop gains `offset` (meters east and north of the position), `distance`
+// in meters and `direction` as a compass point.
+export function nearbyStops(stops, position, radius) {
+  const ranked = stops
+    .map((stop) => {
+      const offset = offsetMeters(position, stop);
+      return { ...stop, offset, distance: Math.hypot(offset.east, offset.north), direction: compassPoint(offset) };
+    })
+    .sort((a, b) => a.distance - b.distance);
+  const inside = ranked.filter((stop) => stop.distance <= radius);
+  return inside.length > 0
+    ? { stops: inside, widened: false }
+    : { stops: ranked.slice(0, FALLBACK_STOP_COUNT), widened: true };
+}
+
+export function departures(trips, codes, stopNames, { now, horizon }) {
+  const linesByStop = new Map(codes.map((code) => [code, new Map()]));
+  for (const { routeId, stops } of trips) {
+    // Nobody boards at the terminus, so its arrivals are not departures.
+    stops.slice(0, -1).forEach(({ code, time }, index) => {
+      const lines = linesByStop.get(code);
+      if (!lines || !time || time < now - ARRIVAL_GRACE_S || time > now + horizon) return;
+      const destination = destinationName(stops, index, stopNames);
+      const key = `${routeId}>${destination}`;
+      if (!lines.has(key)) lines.set(key, { routeId, destination, times: [] });
+      lines.get(key).times.push(time);
+    });
+  }
+  return new Map([...linesByStop].map(([code, lines]) => [code, byFirstDeparture([...lines.values()])]));
+}
+
+// The last stop with a known name other than this one: a loop trip ends where it starts,
+// and naming the stop you stand at as the destination says nothing.
+function destinationName(stops, index, stopNames) {
+  const here = stopNames.get(stops[index].code);
+  for (let i = stops.length - 1; i > index; i--) {
+    const name = stopNames.get(stops[i].code);
+    if (name && name !== here) return name;
+  }
+  return "";
+}
+
+function byFirstDeparture(lines) {
+  return lines
+    .map((line) => ({ ...line, times: line.times.toSorted((a, b) => a - b) }))
+    .sort((a, b) => a.times[0] - b.times[0]);
+}
+
+// Paired platforms on opposite sides of a street usually share a name, so the next stop
+// with a different name is what tells them apart.
+export function directions(trips, codes, stopNames, limit = 2) {
+  const tallies = new Map(codes.map((code) => [code, new Map()]));
+  for (const { stops } of trips) {
+    stops.forEach(({ code }, index) => {
+      const tally = tallies.get(code);
+      const next = tally && nextOtherName(stops, index, stopNames);
+      if (next) tally.set(next, (tally.get(next) ?? 0) + 1);
+    });
+  }
+  return new Map(
+    [...tallies].map(([code, tally]) => [
+      code,
+      [...tally].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([name]) => name),
+    ]),
+  );
+}
+
+function nextOtherName(stops, index, stopNames) {
+  const here = stopNames.get(stops[index].code);
+  for (let i = index + 1; i < stops.length; i++) {
+    const name = stopNames.get(stops[i].code);
+    if (name && name !== here) return name;
+  }
+  return undefined;
+}
+
+// `trips` is null until a usable feed exists; until then no stop counts as quiet.
+export function stopBoard({ network, trips, position, radius, now, horizon }) {
+  const { stops, widened } = nearbyStops(network.stops, position, radius);
+  const codes = stops.map((stop) => stop.code);
+  const linesByStop = departures(trips ?? [], codes, network.stopNames, { now, horizon });
+  const towardsByStop = directions(trips ?? [], codes, network.stopNames);
+
+  const cards = [];
+  const quiet = [];
+  for (const stop of stops) {
+    const lines = linesByStop.get(stop.code);
+    if (trips && lines.length === 0) {
+      quiet.push(stop);
+      continue;
+    }
+    cards.push({
+      stop,
+      number: cards.length + 1,
+      towards: towardsByStop.get(stop.code),
+      lines: lines.map((line) => ({ ...line, route: { name: line.routeId, ...UNKNOWN_ROUTE, ...network.routes[line.routeId] } })),
+    });
+  }
+  const scale = widened ? Math.max(...stops.map((stop) => stop.distance)) * WIDENED_RADAR_PADDING : radius;
+  return { cards, quiet, widened, scale };
+}
