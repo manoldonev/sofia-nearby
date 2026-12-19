@@ -88,10 +88,10 @@ test("a stop's direction is the next stop with a different name, most frequent f
   assert.deepEqual(towards.get("2336"), []);
 });
 
-test("the board numbers stops with departures and sets aside the ones without", () => {
+test("the board gives a card to stops with departures and sets aside the ones without", () => {
   const trips = [trip("TM18", ["2336", NOW + 60], ["9999", NOW + 600]), trip("X1", ["1307", NOW + 30], ["9999", NOW + 900])];
   const board = stopBoard({ network, trips, position: here, radius: 500, now: NOW, horizon: HORIZON });
-  assert.deepEqual(board.cards.map(({ stop, number }) => [stop.code, number]), [["1307", 1], ["2336", 2]]);
+  assert.deepEqual(board.cards.map(({ stop }) => stop.code), ["1307", "2336"]);
   assert.deepEqual(board.quiet.map((stop) => stop.code), ["1308"]);
   assert.deepEqual(board.cards[1].lines[0].route, network.routes.TM18);
   assert.deepEqual(board.cards[0].lines[0].route, { name: "X1", color: "666666", textColor: "FFFFFF", kind: "" });

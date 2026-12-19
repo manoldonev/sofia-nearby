@@ -4,9 +4,10 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const RADAR_RING = 100;
 const RADAR_PADDING = 12;
 const RADAR_EXTENT = RADAR_RING + RADAR_PADDING;
-const DOT_RADIUS = 7;
-const DOT_HIT_RADIUS = 14;
-const DOT_LABEL_SHIFT = 3;
+const BADGE_WIDTH = 26;
+const BADGE_HEIGHT = 13;
+const BADGE_HIT_PADDING = 4;
+const LABEL_SHIFT = 3;
 const QUIET_DOT_RADIUS = 2.5;
 const YOU_RADIUS = 5;
 
@@ -40,16 +41,15 @@ function departureRow({ route, destination, times }, now) {
     html("span", { class: "waits" }, waits.text, waits.showMinuteUnit && html("small", {}, " min")));
 }
 
-function stopCard({ stop, number, lines, towards }, board) {
+function stopCard({ stop, lines, towards }, board) {
   return html("section", {
     class: classes("stop", board.selected === stop.code && "selected"),
     id: cardId(stop.code),
     "data-code": stop.code,
   },
     html("div", { class: "stop-head" },
-      html("span", { class: "stop-number" }, number),
-      html("span", { class: "stop-name" }, titleCase(stop.name)),
       html("span", { class: "stop-code" }, stop.code),
+      html("span", { class: "stop-name" }, titleCase(stop.name)),
       html("span", { class: "stop-distance" }, where(stop))),
     towards.length > 0 && html("div", { class: "towards" }, `toward ${towards.map(titleCase).join(" · ")}`),
     lines.map((line) => departureRow(line, board.now)));
@@ -63,6 +63,12 @@ function quietSummary(stops, afterCards) {
       stops.map((stop) => `${titleCase(stop.name)} ${stop.code} (${roundDistance(stop.distance)} m)`).join(" · ")));
 }
 
+function badgeRect(className, x, y, padding) {
+  const width = BADGE_WIDTH + 2 * padding;
+  const height = BADGE_HEIGHT + 2 * padding;
+  return svg("rect", { class: className, x: round1(x - width / 2), y: round1(y - height / 2), width, height, rx: height / 2 });
+}
+
 function radar({ cards, quiet, scale, accuracy, selected }) {
   const toRadar = (meters) => (meters * RADAR_RING) / scale;
   const place = ({ offset }) => ({ x: round1(toRadar(offset.east)), y: round1(-toRadar(offset.north)) });
@@ -72,18 +78,18 @@ function radar({ cards, quiet, scale, accuracy, selected }) {
     return svg("circle", { class: "radar-quiet", cx: x, cy: y, r: QUIET_DOT_RADIUS });
   });
   // Drawn farthest first, so the nearest stop stays on top where dots overlap.
-  const stopDots = cards.toReversed().map(({ stop, number }) => {
+  const stopBadges = cards.toReversed().map(({ stop }) => {
     const { x, y } = place(stop);
     return svg("g", {
       class: classes("radar-stop", selected === stop.code && "selected"),
       "data-code": stop.code,
       role: "button",
       tabindex: 0,
-      "aria-label": `${number}: ${titleCase(stop.name)}, stop ${stop.code}, ${where(stop)}`,
+      "aria-label": `Stop ${stop.code}, ${titleCase(stop.name)}, ${where(stop)}`,
     },
-      svg("circle", { class: "hit-area", cx: x, cy: y, r: DOT_HIT_RADIUS }),
-      svg("circle", { class: "dot", cx: x, cy: y, r: DOT_RADIUS }),
-      svg("text", { x, y: y + DOT_LABEL_SHIFT, "text-anchor": "middle" }, number));
+      badgeRect("hit-area", x, y, BADGE_HIT_PADDING),
+      badgeRect("badge", x, y, 0),
+      svg("text", { x, y: y + LABEL_SHIFT, "text-anchor": "middle" }, stop.code));
   });
 
   const labelOffset = round1(RADAR_RING * Math.SQRT1_2);
@@ -95,11 +101,11 @@ function radar({ cards, quiet, scale, accuracy, selected }) {
   },
     svg("circle", { class: "ring", r: RADAR_RING }),
     svg("circle", { class: "ring half", r: RADAR_RING / 2 }),
-    svg("text", { class: "label", x: 0, y: -(RADAR_RING + DOT_LABEL_SHIFT), "text-anchor": "middle" }, "N"),
-    svg("text", { class: "label", x: labelOffset, y: labelOffset + 2 * DOT_LABEL_SHIFT }, `${Math.round(scale)} m`),
+    svg("text", { class: "label", x: 0, y: -(RADAR_RING + LABEL_SHIFT), "text-anchor": "middle" }, "N"),
+    svg("text", { class: "label", x: labelOffset, y: labelOffset + 2 * LABEL_SHIFT }, `${Math.round(scale)} m`),
     svg("circle", { class: "accuracy", r: round1(Math.min(RADAR_RING, toRadar(accuracy))) }),
     quietDots,
-    stopDots,
+    stopBadges,
     svg("circle", { class: "you", r: YOU_RADIUS }));
 }
 

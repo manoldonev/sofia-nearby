@@ -73,11 +73,11 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .radar-quiet { fill: var(--bg); stroke: var(--soft); }
 .radar-stop { cursor: pointer; }
 .radar-stop .hit-area { fill: transparent; }
-.radar-stop .dot { fill: var(--accent); }
-.radar-stop text { font-size: 8px; font-weight: 700; fill: var(--on-accent); }
-.radar-stop.selected .dot { stroke: var(--ink); stroke-width: 2; }
+.radar-stop .badge { fill: var(--accent); stroke: var(--bg); stroke-width: 1; }
+.radar-stop text { font-size: 8px; font-weight: 700; fill: var(--on-accent); font-variant-numeric: tabular-nums; }
+.radar-stop.selected .badge { stroke: var(--ink); stroke-width: 2; }
 .radar-stop:focus { outline: none; }
-.radar-stop:focus-visible .dot { stroke: var(--ink); stroke-width: 3; }
+.radar-stop:focus-visible .badge { stroke: var(--ink); stroke-width: 3; }
 
 .stop {
   background: var(--card);
@@ -90,20 +90,19 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .stop.quiet { opacity: 0.6; }
 
 .stop-head { display: flex; align-items: baseline; gap: 8px; }
-.stop-number {
+.stop-code {
   align-self: center;
-  min-width: 22px;
+  padding: 0 8px;
   height: 22px;
   border-radius: 11px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 22px;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .stop-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 650; }
-.stop-code { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .stop-distance { font-size: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .towards, .destination {

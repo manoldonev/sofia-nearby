@@ -116,7 +116,6 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
     }
     cards.push({
       stop,
-      number: cards.length + 1,
       towards: towardsByStop.get(stop.code),
       lines: lines.map((line) => ({ ...line, route: { name: line.routeId, ...UNKNOWN_ROUTE, ...network.routes[line.routeId] } })),
     });
