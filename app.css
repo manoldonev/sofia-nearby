@@ -55,7 +55,7 @@ button {
 }
 button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-#status { min-height: 18px; margin: 6px 0 8px; font-size: 13px; color: var(--soft); }
+#status { min-height: 18px; margin: 6px 0 8px; font-size: 14px; color: var(--soft); }
 #status.problem { color: var(--warn); }
 
 .chips { display: flex; gap: 8px; }
@@ -85,20 +85,20 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .sketch .kerb.kind-1 { stroke-width: 6.5; }
 .sketch .road.kind-1 { stroke-width: 4.3; }
 .sketch .park { fill: color-mix(in srgb, #4caf50 10%, transparent); stroke: #4c9a50; stroke-width: 1; }
-.sketch .park-label { font-size: 9px; fill: #3f8a43; }
-.sketch .street-label { font-size: 8px; fill: var(--soft); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
-.sketch-note { font-size: 9px; fill: var(--soft) !important; }
+.sketch .park-label { font-size: 11px; fill: #3f8a43; }
+.sketch .street-label { font-size: 10px; fill: var(--soft); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sketch-note { font-size: 11px; fill: var(--soft) !important; }
 .sketch-scale { fill: none; stroke: var(--soft); }
 .sketch-quiet { fill: var(--paper); stroke: var(--soft); }
 .sketch-you circle { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
-.sketch-you text { font-size: 10px; font-weight: 700; fill: var(--accent); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sketch-you text { font-size: 12px; font-weight: 700; fill: var(--accent); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .sketch-destination path { fill: none; stroke: var(--warn); stroke-width: 1.6; stroke-linecap: round; }
 .sketch-destination .dashed { stroke-dasharray: 5 4; }
-.sketch-destination text { font-size: 10px; font-weight: 700; fill: var(--warn); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sketch-destination text { font-size: 12px; font-weight: 700; fill: var(--warn); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .sketch-stop { cursor: pointer; }
 .sketch-stop .hit-area { fill: transparent; }
 .sketch-stop .badge { fill: var(--paper); stroke: var(--ink); stroke-width: 1.3; }
-.sketch-stop text { font-size: 10px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.sketch-stop text { font-size: 12.5px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .sketch-stop.selected .badge { fill: var(--accent); stroke: var(--accent); }
 .sketch-stop.selected text { fill: var(--on-accent); }
 .sketch-stop:focus { outline: none; }
@@ -136,7 +136,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
   white-space: nowrap;
   color: var(--soft);
 }
-.towards { margin-top: 2px; font-size: 13px; }
+.towards { margin-top: 2px; font-size: 14px; }
 
 .departure { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
 .departure + .departure { margin-top: 8px; border-top: 1px solid var(--line); }
@@ -150,11 +150,11 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 }
 .destination { flex: 1; min-width: 0; font-size: 14px; }
 .waits { font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.waits small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.waits small { font-size: 14px; font-weight: 400; color: var(--soft); }
 
 .note { padding-top: 6px; font-size: 14px; color: var(--soft); }
 
-footer { padding: 0 16px 24px; font-size: 12px; color: var(--soft); text-align: center; }
+footer { padding: 0 16px 24px; font-size: 13px; color: var(--soft); text-align: center; }
 footer a { color: inherit; }
 
 .destination-bar {
@@ -198,11 +198,11 @@ footer a { color: inherit; }
 .option-badges { display: flex; flex-direction: column; gap: 4px; }
 .option-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .option-title { font-weight: 650; }
-.option-detail { font-size: 13px; color: var(--soft); }
+.option-detail { font-size: 14px; color: var(--soft); }
 .option-total { font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .leave-now { color: var(--warn); }
 .walk-badge { background: var(--line); color: var(--ink); }
-.fine-print { font-size: 12px; }
+.fine-print { font-size: 13px; }
 .stop-code.small { height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; display: inline-block; }
 .waits .missed { opacity: 0.4; text-decoration: line-through; }
 
@@ -234,7 +234,7 @@ dialog input {
 .place-list li { display: flex; gap: 6px; margin-bottom: 6px; }
 .place-list .place { flex: 1; display: flex; align-items: center; gap: 8px; border-radius: 12px; text-align: left; }
 .place-list .place-name { flex: 1; min-width: 0; }
-.place-list .place-where { font-size: 13px; color: var(--soft); white-space: nowrap; }
+.place-list .place-where { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .place-list .remove { border-radius: 12px; }
 .save-here { display: flex; gap: 8px; margin-top: 8px; }
 .save-here button { flex: none; border-radius: 12px; }

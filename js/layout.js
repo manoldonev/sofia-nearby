@@ -41,8 +41,8 @@ export function placeBoxes(points, { width, height, frame }) {
 
 export const SKETCH_FRAME = { halfWidth: 160, halfHeight: 120 };
 // Room at the frame's edge for a stop's box, and a nudge row beside it.
-const FIT_PADDING_X = 34;
-const FIT_PADDING_Y = 26;
+const FIT_PADDING_X = 42;
+const FIT_PADDING_Y = 32;
 // The tightest view: a lone stop next to you still shows a few blocks around.
 const MIN_HALF_SPAN_M = 120;
 
