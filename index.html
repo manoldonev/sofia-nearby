@@ -10,6 +10,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="stylesheet" href="app.css">
+  <link rel="preconnect" href="https://gtfs.sofiatraffic.bg" crossorigin>
+  <link rel="modulepreload" href="js/view.js">
+  <link rel="modulepreload" href="js/picker.js">
+  <link rel="modulepreload" href="js/model.js">
+  <link rel="modulepreload" href="js/toward.js">
+  <link rel="modulepreload" href="js/places.js">
+  <link rel="modulepreload" href="js/streets.js">
+  <link rel="modulepreload" href="js/layout.js">
+  <link rel="modulepreload" href="js/metro.js">
+  <link rel="modulepreload" href="js/gtfs-realtime.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/geo.js">
+  <link rel="modulepreload" href="js/dom.js">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -18,10 +31,12 @@
       <h1>Nearby stops</h1>
       <button id="refresh" type="button">Refresh</button>
     </div>
-    <div id="status">Starting…</div>
     <div class="chips" id="chips" role="group" aria-label="Search radius"></div>
-    <div class="destination-bar" id="destination" role="group" aria-label="Destination"></div>
   </header>
+  <div class="pinned" id="pinned">
+    <div id="status">Starting…</div>
+    <div class="destination-bar" id="destination" role="group" aria-label="Destination"></div>
+  </div>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <main id="list">
     <p class="message">Waiting for location…</p>
@@ -32,6 +47,7 @@
       <button type="submit">Close</button>
     </form>
     <input id="place-search" type="search" placeholder="Area, place or stop, e.g. Lozenets, Мегапарк" autocomplete="off" aria-label="Search places">
+    <div id="picker-announcer" class="sr-only" role="status" aria-live="polite"></div>
     <ul id="place-results" class="place-list"></ul>
     <h3>Saved places</h3>
     <ul id="saved-places" class="place-list"></ul>

@@ -92,31 +92,38 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
       ].filter(once);
       bar.replaceChildren(...present([
         active && html("span", { class: "destination-active" },
-          html("span", { class: "destination-label" }, `To ${active.label}`),
+          html("span", { class: "destination-label" }, "To ", localName(active.label)),
           html("button", { type: "button", "data-action": "clear", "aria-label": `Clear destination ${active.label}` }, "✕")),
         ...shownChips
           .map((chip, index) => [chip, index])
           .filter(([chip]) => !active || chip.label !== active.label)
-          .map(([chip, index]) => html("button", { type: "button", class: classes("chip", chip.kind), "data-chip": index }, chip.label)),
+          .map(([chip, index]) => html("button", { type: "button", class: classes("chip", chip.kind), "data-chip": index }, localName(chip.label))),
         html("button", { type: "button", class: "chip where-to", "data-action": "open" }, active ? "Elsewhere…" : "Where to?"),
       ]));
       saved.replaceChildren(...places.map((place, index) =>
         html("li", {},
-          html("button", { type: "button", class: "place", "data-index": index }, place.label),
+          html("button", { type: "button", class: "place", "data-index": index }, localName(place.label)),
           html("button", { type: "button", class: "remove", "data-action": "remove", "data-index": index, "aria-label": `Remove ${place.label}` }, "✕"))));
       if (places.length === 0) saved.replaceChildren(html("li", { class: "note" }, "None yet. Save a spot below while you are there."));
       saveForm.querySelector("button").disabled = !canSaveHere;
     },
+
+    // The place index may arrive while the dialog is open with a query typed.
+    refresh() {
+      if (dialog.open && search.value.trim()) onSearch(search.value);
+    },
+
+    focusBar,
 
     showResults(places, near, { query = "", loading = false } = {}) {
       shownResults = places;
       if (places.length === 0) {
         const text = loading ? "Loading places…" : query.trim() ? "No match. Try a neighborhood, landmark or stop name." : "";
         results.replaceChildren(...present([text && html("li", { class: "note" }, text)]));
-        announce(text);
+        announce(text, "picker-announcer");
         return;
       }
-      announce(`${places.length} ${places.length === 1 ? "place" : "places"} found`);
+      announce(`${places.length} ${places.length === 1 ? "place" : "places"} found`, "picker-announcer");
       results.replaceChildren(...places.map((place, index) =>
         html("li", {},
           html("button", { type: "button", class: "place", "data-result": index },

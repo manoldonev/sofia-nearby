@@ -39,8 +39,8 @@ export function describeStatus({ accuracy, feedError, feedAgeSeconds, stale }) {
     const lastUpdate = age ? `, last update ${age}` : "";
     return { text: `${location} · Live data failed (${feedError})${lastUpdate}`, problem: true };
   }
-  if (!age) return { text: `${location} · loading live data…`, problem: rough };
-  return { text: `${location} · live data ${age}`, problem: stale || rough };
+  if (!age) return { text: `${location} · loading live data…`, problem: false };
+  return { text: `${location} · live data ${age}`, problem: stale };
 }
 
 // `code` is a GeolocationPositionError code, or undefined when the browser has no geolocation.

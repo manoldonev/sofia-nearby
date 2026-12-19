@@ -22,8 +22,9 @@ const CYRILLIC = /\p{Script=Cyrillic}/u;
 export const localName = (text, attributes = {}) =>
   html("span", { ...attributes, lang: CYRILLIC.test(text) ? "bg" : undefined }, text);
 
-// Screen readers hear this; nobody sees it.
-export function announce(text) {
-  const region = document.getElementById("announcer");
+// Screen readers hear this; nobody sees it. A modal dialog makes the page's region inert, so
+// the dialog has its own.
+export function announce(text, regionId = "announcer") {
+  const region = document.getElementById(regionId);
   if (region) region.textContent = text;
 }

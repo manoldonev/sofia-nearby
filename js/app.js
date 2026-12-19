@@ -7,7 +7,7 @@ import { createPicker } from "./picker.js";
 import { buildPlaceIndex, cleanLabel, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
 import { frameHalfExtentMeters, sketchFrame } from "./layout.js";
 import { createStreetLoader, mapFrom, tilesAround } from "./streets.js";
-import { towardOptions } from "./toward.js";
+import { towardOptions, warmTransferHubs } from "./toward.js";
 import { createView } from "./view.js";
 
 const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
@@ -16,9 +16,6 @@ const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
 // The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
 const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations" };
-// Earlier versions used bare keys; their values are copied over once, and left in place in
-// case another site on the origin owns a key of the same name.
-const LEGACY_KEYS = { [StorageKey.RADIUS]: "radius", [StorageKey.PLACES]: "places", [StorageKey.RECENTS]: "recentDestinations" };
 const MAX_PLACES = 6;
 const MAX_RECENTS = 3;
 const FEED_REFRESH_MS = 30_000;
@@ -28,11 +25,14 @@ const HORIZON_S = 3600;
 // A smaller move than this, or than half the GPS accuracy, is jitter and leaves the board alone.
 const BOARD_MOVE_THRESHOLD_M = 25;
 const FEED_MIN_AGE_ON_RETURN_S = 20;
+// With the screen left on and untouched, the 437 KB feed is fetched half as often.
+const IDLE_AFTER_S = 120;
+const IDLE_FEED_INTERVAL_S = 60;
 
 // Storage throws when the browser blocks it; settings then last only for this visit.
 function readStored(key, fallback) {
   try {
-    const value = localStorage.getItem(key) ?? localStorage.getItem(LEGACY_KEYS[key]);
+    const value = localStorage.getItem(key);
     return value === null ? fallback : JSON.parse(value);
   } catch {
     return fallback;
@@ -68,15 +68,13 @@ const state = {
   fetchedAt: 0,
   feedError: null,
   fetching: false,
+  lastInteraction: Date.now() / 1000,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
   destination: parseDestinationLink(location.hash),
   places: readStoredPlaces(StorageKey.PLACES),
   recents: readStoredPlaces(StorageKey.RECENTS),
 };
-writeStored(StorageKey.RADIUS, state.radius);
-writeStored(StorageKey.PLACES, state.places);
-writeStored(StorageKey.RECENTS, state.recents);
 
 const view = createView({
   radii: RADII,
@@ -137,7 +135,7 @@ function setDestination(destination) {
   history.replaceState(null, "", destination ? destinationLink(destination) : location.pathname + location.search);
   showDestinations();
   render();
-  if (destination) view.focusOptions();
+  if (destination && !view.focusOptions()) picker.focusBar();
 }
 
 function showDestinations() {
@@ -225,8 +223,8 @@ function renderStatus(now) {
 }
 
 function liveDataNotice() {
-  const attempted = state.trips || state.feedError;
-  return attempted ? "Live data unavailable. Showing stops only." : "Loading arrivals…";
+  if (state.fetching) return state.trips ? "Updating live data…" : "Loading arrivals…";
+  return state.trips || state.feedError ? "Live data unavailable. Showing stops only." : "Loading arrivals…";
 }
 
 function render() {
@@ -269,8 +267,8 @@ function render() {
     destination,
     destinationOffset: destination && offsetMeters(state.position, destination),
     options: destination ? towardOptions({ ...common, metro: state.metro, destination }) : null,
-    livePending: !usable && !state.trips && !state.feedError,
-    liveMissing: !usable && Boolean(state.trips || state.feedError),
+    livePending: !usable && (state.fetching || (!state.trips && !state.feedError)),
+    liveMissing: !usable && !state.fetching && Boolean(state.trips || state.feedError),
     canWiden: usable && state.radius < Math.max(...RADII),
   });
   state.boardPosition = state.position;
@@ -280,14 +278,26 @@ const whileVisible = (update) => () => {
   if (!document.hidden) update();
 };
 
-// Back from a locked screen: redraw at once from the absolute times, then fetch if the data is old.
+// Back from a locked screen: start the fetch if the data is old, then redraw at once from the
+// absolute times, so the board says it is updating rather than that live data is gone.
 function onReturn() {
+  state.lastInteraction = nowSeconds();
   if (state.networkError) {
     state.networkError = null;
-    loadData().then(render);
+    loadData().then(() => {
+      render();
+      loadExtras();
+    });
   }
-  render();
   if (nowSeconds() - state.fetchedAt >= FEED_MIN_AGE_ON_RETURN_S) refreshFeed();
+  render();
+}
+
+function pollFeed() {
+  const now = nowSeconds();
+  const idle = now - state.lastInteraction > IDLE_AFTER_S;
+  if (idle && now - state.fetchedAt < IDLE_FEED_INTERVAL_S) return;
+  refreshFeed();
 }
 
 function scheduleUpdates() {
@@ -296,13 +306,13 @@ function scheduleUpdates() {
     const destination = parseDestinationLink(location.hash);
     if (destination) setDestination(destination);
   });
-  setInterval(whileVisible(refreshFeed), FEED_REFRESH_MS);
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { state.lastInteraction = nowSeconds(); }, { passive: true });
+  setInterval(whileVisible(pollFeed), FEED_REFRESH_MS);
   setInterval(whileVisible(render), CLOCK_TICK_MS);
 }
 
 // The board needs only the stops and the metro; the place index for search follows after.
 async function loadData() {
-  const placesRequest = fetchJson(DataUrl.PLACES).catch(() => ({ places: [] }));
   const [network, metro] = await Promise.allSettled([DataUrl.NETWORK, DataUrl.METRO].map(fetchJson));
   if (network.status === "rejected") {
     state.networkError = errorText(network.reason);
@@ -311,9 +321,15 @@ async function loadData() {
   state.network = indexNetwork(network.value);
   view.showDataDate(state.network.asOf);
   if (metro.status === "fulfilled") state.metro = indexMetro(metro.value);
-  placesRequest.then(({ places }) => {
-    state.placeIndex = buildPlaceIndex({ network: state.network, metro: state.metro, osmPlaces: places });
-  });
+}
+
+// After the first board: the search index, and the metro change lookup for the first destination.
+async function loadExtras() {
+  if (!state.network) return;
+  if (state.metro) setTimeout(() => warmTransferHubs(state.network, state.metro), 0);
+  const { places } = await fetchJson(DataUrl.PLACES).catch(() => ({ places: [] }));
+  state.placeIndex = buildPlaceIndex({ network: state.network, metro: state.metro, osmPlaces: places });
+  picker.refresh();
 }
 
 async function start() {
@@ -325,6 +341,7 @@ async function start() {
   await loadData();
   showDestinations();
   render();
+  loadExtras();
 }
 
 start();

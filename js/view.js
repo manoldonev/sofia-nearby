@@ -88,7 +88,7 @@ function stopCard({ stop, lines, towards }, board) {
   },
     html("div", { class: "stop-head" },
       html("span", { class: "stop-code" }, stop.code),
-      html("h2", { class: "stop-name", id: `${cardId(stop.code)}-name` }, localName(titleCase(stop.name))),
+      html("h2", { class: "stop-name", id: `${cardId(stop.code)}-name`, tabindex: -1 }, localName(titleCase(stop.name))),
       html("span", { class: "stop-distance" }, where(stop))),
     towards.length > 0 && html("div", { class: "towards" }, "toward ", towards.flatMap((name, index) => [index > 0 && " · ", localName(titleCase(name))])),
     byFirstCatchable.map((line) => departureRow(line, board.now, walk)));
@@ -99,7 +99,7 @@ function quietSummary(stops, afterCards) {
   return html("section", { class: "stop quiet" },
     html("h2", { class: "stop-name" }, `${count} with no live arrivals in the next hour`),
     html("div", { class: "note" },
-      stops.map((stop) => `${titleCase(stop.name)} ${stop.code} (${roundDistance(stop.distance)} m)`).join(" · ")));
+      stops.flatMap((stop, index) => [index > 0 && " · ", localName(titleCase(stop.name)), ` ${stop.code} (${roundDistance(stop.distance)} m)`])));
 }
 
 function stopRef({ code, name }) {
@@ -114,7 +114,12 @@ function transitOption(option, now) {
     : [`${sentence(route.kind)} to `, localName(titleCase(headsign))];
   const scheduled = option.kind.startsWith("metro") ? "scheduled " : "";
   const leaveIn = board.time - now - board.walk;
-  return html("button", { type: "button", class: classes("option", option.hurry && "hurry"), "data-code": board.code ?? undefined, "data-scroll": board.code ? "" : undefined },
+  const key = [option.kind, route.name, headsign, next?.route.name ?? ""].join("|");
+  // A live row opens its stop's card; a metro row has no card, so it is not a button.
+  const row = board.code
+    ? ["button", { type: "button", class: classes("option", option.hurry && "hurry"), "data-code": board.code, "data-scroll": "", "data-option": key }]
+    : ["div", { class: classes("option", option.hurry && "hurry"), "data-option": key }];
+  return html(...row,
     html("span", { class: "option-badges" }, routeBadge(route), next && routeBadge(next.route)),
     html("span", { class: "option-body" },
       html("span", { class: "option-title" }, title),
@@ -129,7 +134,7 @@ function transitOption(option, now) {
 }
 
 function tripTotal(seconds) {
-  return html("span", { class: "option-total" }, formatMinutes(seconds), html("small", {}, "trip"));
+  return html("span", { class: "option-total" }, html("small", {}, "arrive in"), formatMinutes(seconds));
 }
 
 function walkOption(option, now) {
@@ -149,7 +154,7 @@ function emptyOptionsText({ livePending, liveMissing, canWiden }) {
 
 function optionList({ options, destination, livePending, liveMissing, canWiden, now }) {
   return html("section", { class: "options", "aria-labelledby": "options-title" },
-    html("h2", { class: "options-title", id: "options-title", tabindex: -1 }, `To ${destination.label}`),
+    html("h2", { class: "options-title", id: "options-title", tabindex: -1 }, "To ", localName(destination.label)),
     livePending && html("p", { class: "note" }, "Loading buses, trams and trolleys…"),
     liveMissing && html("p", { class: "note" }, "No live data: buses, trams and trolleys are left out."),
     options.length === 0
@@ -353,29 +358,57 @@ function sketch({ cards, quiet, frame, selected, destination, destinationOffset,
       svg("text", { x: you.x, y: you.y - YOU_RADIUS - 4, "text-anchor": "middle" }, "you")));
 }
 
+// Same elements, attributes and nesting; text may differ.
+function sameShape(current, next) {
+  if (current.length !== next.length) return false;
+  return [...next].every((node, index) => {
+    const old = current[index];
+    if (old.nodeType !== node.nodeType) return false;
+    if (node.nodeType === Node.TEXT_NODE) return true;
+    if (old.nodeName !== node.nodeName || old.attributes.length !== node.attributes.length) return false;
+    for (const { name, value } of node.attributes) if (old.getAttribute(name) !== value) return false;
+    return sameShape(old.childNodes, node.childNodes);
+  });
+}
+
+function patchText(container, nodes) {
+  const texts = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) found.push(walker.currentNode);
+    return found;
+  };
+  const fresh = nodes.flatMap((node) => (node.nodeType === Node.TEXT_NODE ? [node] : texts(node)));
+  texts(container).forEach((text, index) => {
+    if (text.nodeValue !== fresh[index].nodeValue) text.nodeValue = fresh[index].nodeValue;
+  });
+}
+
 export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
-  const header = document.querySelector("header");
+  const pinned = document.getElementById("pinned");
   const list = document.getElementById("list");
   const status = document.getElementById("status");
   const chips = document.getElementById("chips");
   const refresh = document.getElementById("refresh");
   const asOf = document.getElementById("as-of");
 
-  let shownMarkup = "";
   const radiusButtons = radii.map((radius) => html("button", { type: "button", "data-radius": radius }, `${radius} m`));
   chips.replaceChildren(...radiusButtons);
 
   new ResizeObserver(() => {
-    document.documentElement.style.setProperty("--header-height", `${header.offsetHeight + HEADER_GAP_PX}px`);
-  }).observe(header);
+    document.documentElement.style.setProperty("--header-height", `${pinned.offsetHeight + HEADER_GAP_PX}px`);
+  }).observe(pinned);
 
   const scrollToStop = (code) => document.getElementById(cardId(code))?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const select = (target) => {
     const element = target.closest("[data-code]");
     if (!element) return;
-    onSelectStop(element.dataset.code);
-    if (element.hasAttribute("data-scroll")) scrollToStop(element.dataset.code);
+    const { code } = element.dataset;
+    onSelectStop(code);
+    if (element.hasAttribute("data-scroll")) scrollToStop(code);
+    // From an option, the reader goes on to that stop's departures.
+    if (element.matches(".option")) document.getElementById(`${cardId(code)}-name`)?.focus({ preventScroll: true });
   };
 
   chips.addEventListener("click", (event) => {
@@ -417,7 +450,6 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
     announce,
 
     showMessage(text) {
-      shownMarkup = "";
       list.replaceChildren(html("p", { class: "message" }, text));
     },
 
@@ -432,17 +464,29 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
         board.cards.map((card) => stopCard(card, board)),
         board.quiet.length > 0 && quietSummary(board.quiet, board.cards.length > 0),
       ]);
-      const markup = nodes.map((node) => node.outerHTML).join("");
-      if (markup === shownMarkup) return;
-      shownMarkup = markup;
-      const focused = document.activeElement?.closest?.("[data-code], #options-title");
-      const focusKey = focused && (focused.id === "options-title" ? "#options-title" : `${focused.matches(".sketch-stop") ? ".sketch-stop" : ".option"}[data-code="${CSS.escape(focused.dataset.code)}"]`);
-      list.replaceChildren(...nodes);
-      if (focusKey) list.querySelector(focusKey)?.focus({ preventScroll: true });
+      const focused = document.activeElement?.closest?.("[data-option], .sketch-stop, [id]");
+      const focusKey = focused && list.contains(focused) && (
+        focused.dataset.option !== undefined ? `[data-option="${CSS.escape(focused.dataset.option)}"]`
+          : focused.matches(".sketch-stop") ? `.sketch-stop[data-code="${CSS.escape(focused.dataset.code)}"]`
+            : `#${CSS.escape(focused.id)}`);
+      // Most updates only change countdown text, patched in place; a block whose structure
+      // changed (a card gaining a departure) is swapped alone; anything else rebuilds.
+      const current = [...list.children];
+      const sameBlocks = current.length === nodes.length
+        && nodes.every((node, index) => node.nodeName === current[index].nodeName && node.id === current[index].id && node.getAttribute("class")?.split(" ")[0] === current[index].getAttribute("class")?.split(" ")[0]);
+      if (sameBlocks) {
+        nodes.forEach((node, index) => {
+          if (sameShape([current[index]], [node])) patchText(current[index], [node]);
+          else current[index].replaceWith(node);
+        });
+      } else list.replaceChildren(...nodes);
+      if (focusKey && !list.contains(document.activeElement)) list.querySelector(focusKey)?.focus({ preventScroll: true });
     },
 
     focusOptions() {
-      list.querySelector("#options-title")?.focus();
+      const title = list.querySelector("#options-title");
+      title?.focus();
+      return Boolean(title);
     },
   };
 }

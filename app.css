@@ -7,6 +7,7 @@
   --accent: #0b6bcb;
   --on-accent: #fff;
   --warn: #b3261e;
+  --park-ink: #2e6b32;
   --header-height: 130px;
 }
 
@@ -20,6 +21,7 @@
     --accent: #6db3ff;
     --on-accent: #06121f;
     --warn: #ff8a80;
+    --park-ink: #7cc47f;
   }
 }
 
@@ -32,12 +34,15 @@ html, body {
   font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-header {
+header { padding: 12px 16px 0; background: var(--bg); }
+
+/* Only what changes while you look stays pinned: the status and the destination. */
+.pinned {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--bg);
-  padding: 12px 16px 8px;
+  padding: 0 16px 8px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -55,10 +60,10 @@ button {
 }
 button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-#status { min-height: 18px; margin: 6px 0 8px; font-size: 14px; color: var(--soft); }
+#status { min-height: 18px; margin: 0; padding: 8px 0 0; font-size: 14px; color: var(--soft); }
 #status.problem { color: var(--warn); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chips button { min-height: 32px; padding: 4px 12px; font-size: 14px; }
 
 main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
@@ -85,7 +90,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .sketch .kerb.kind-1 { stroke-width: 6.5; }
 .sketch .road.kind-1 { stroke-width: 4.3; }
 .sketch .park { fill: color-mix(in srgb, #4caf50 10%, transparent); stroke: #4c9a50; stroke-width: 1; }
-.sketch .park-label { font-size: 11px; fill: #3f8a43; }
+.sketch .park-label { font-size: 11px; fill: var(--park-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .sketch .street-label { font-size: 10px; fill: var(--soft); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .sketch-note { font-size: 11px; fill: var(--soft) !important; }
 .sketch-scale { fill: none; stroke: var(--soft); }
@@ -251,13 +256,13 @@ dialog input {
   white-space: nowrap;
 }
 #refresh[aria-disabled="true"] { opacity: 0.6; }
-.sketch-stop:focus-visible .badge { stroke: var(--accent); stroke-width: 3; }
+.sketch-stop:focus-visible .hit-area { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .options-title:focus { outline: none; }
 .options-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Landscape, or very large text: a sticky header would cover most of the screen. */
 @media (max-height: 500px) {
-  header { position: static; }
+  .pinned { position: static; }
 }
 
 /* lang="bg" is for screen readers; keep the familiar letterforms rather than the Bulgarian variants. */
