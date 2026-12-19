@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { placeBoxes } from "../js/layout.js";
+import { placeBoxes, SKETCH_FRAME, sketchFrame } from "../js/layout.js";
 
 const size = { width: 30, height: 15, frame: { halfWidth: 160, halfHeight: 120 } };
 const overlap = (a, b) => Math.abs(a.x - b.x) < size.width && Math.abs(a.y - b.y) < size.height;
@@ -23,4 +23,20 @@ test("a moved box does not land on another stop's spot when a free place exists"
   const spots = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 0, y: -17 }];
   const boxes = placeBoxes(spots, size);
   assert.ok(!(Math.abs(boxes[1].x - spots[2].x) < 15 && Math.abs(boxes[1].y - spots[2].y) < 7.5));
+});
+
+test("the sketch is centered on the box around you and the stops, not on you", () => {
+  const { center, unitsPerMeter } = sketchFrame([{ east: 0, north: 400 }, { east: 100, north: 300 }]);
+  assert.deepEqual(center, { east: 50, north: 200 });
+  const project = ({ east, north }) => [(east - center.east) * unitsPerMeter, -(north - center.north) * unitsPerMeter];
+  for (const point of [{ east: 0, north: 0 }, { east: 0, north: 400 }, { east: 100, north: 300 }]) {
+    const [x, y] = project(point);
+    assert.ok(Math.abs(x) < SKETCH_FRAME.halfWidth - 15 && Math.abs(y) < SKETCH_FRAME.halfHeight - 7.5, `${point.east},${point.north} fits with its box`);
+  }
+});
+
+test("a lone stop beside you does not zoom in to a few meters", () => {
+  const near = sketchFrame([{ east: 10, north: 5 }]);
+  const far = sketchFrame([{ east: 120, north: 0 }]);
+  assert.equal(near.unitsPerMeter, far.unitsPerMeter);
 });

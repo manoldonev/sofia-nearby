@@ -95,7 +95,6 @@ test("the board gives a card to stops with departures and sets aside the ones wi
   assert.deepEqual(board.quiet.map((stop) => stop.code), ["1308"]);
   assert.deepEqual(board.cards[1].lines[0].route, network.routes.TM18);
   assert.deepEqual(board.cards[0].lines[0].route, { name: "X1", color: "666666", textColor: "FFFFFF", kind: "" });
-  assert.equal(board.scale, 500);
 });
 
 test("without usable live data every nearby stop gets a card", () => {

@@ -1,12 +1,11 @@
 import { classes, html, present, svg } from "./dom.js";
 import { formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./format.js";
 import { offsetMeters, walkSeconds } from "./geo.js";
-import { placeBoxes } from "./layout.js";
+import { placeBoxes, SKETCH_FRAME } from "./layout.js";
 
-// The sketch is a north-up frame in SVG units; the search radius reaches SKETCH_REACH from you.
-const SKETCH_HALF_WIDTH = 160;
-const SKETCH_HALF_HEIGHT = 120;
-const SKETCH_REACH = 105;
+// The sketch is a north-up frame in SVG units, fitted around you and the stops.
+const SKETCH_HALF_WIDTH = SKETCH_FRAME.halfWidth;
+const SKETCH_HALF_HEIGHT = SKETCH_FRAME.halfHeight;
 const BADGE_WIDTH = 30;
 const BADGE_HEIGHT = 15;
 const BADGE_HIT_PADDING = 4;
@@ -29,7 +28,7 @@ const SCALE_BAR_STEPS = [50, 100, 200, 500, 1000];
 
 const round1 = (value) => Math.round(value * 10) / 10;
 const cardId = (code) => `stop-${code}`;
-const walkText = (meters) => `${formatMinutes(walkSeconds(meters))} walk`;
+const walkText = (meters) => `${roundDistance(meters)} m walk`;
 const where = (stop) => `${walkText(stop.distance)} ${stop.direction}`;
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -135,9 +134,8 @@ function frameEdge(dx, dy, inset) {
   return [dx * t, dy * t];
 }
 
-function destinationMarker(offset, label, toSketch) {
-  const x = toSketch(offset.east);
-  const y = -toSketch(offset.north);
+function destinationMarker(offset, label, project) {
+  const [x, y] = project(offset);
   if (x === 0 && y === 0) return null;
   if (insideFrame([x, y], DESTINATION_INSET)) {
     return svg("g", { class: "sketch-destination", "aria-hidden": "true" },
@@ -224,11 +222,8 @@ function parkLayer(areas, project) {
 
 // Streets are drawn twice, a wide ink stroke under a narrower paper stroke, so each reads as
 // a pair of kerbs and crossings open up like a hand-drawn junction.
-function mapLayer({ streets, areas }, position, toSketch) {
-  const project = (point) => {
-    const { east, north } = offsetMeters(position, point);
-    return [round1(toSketch(east)), round1(-toSketch(north))];
-  };
+function mapLayer({ streets, areas }, position, toFrame) {
+  const project = (point) => toFrame(offsetMeters(position, point));
   const projected = streets.map((street) => ({ ...street, points: street.points.map(project) }));
   const major = projected.filter((street) => street.kind < 2);
   const minor = projected.filter((street) => street.kind === 2);
@@ -242,9 +237,14 @@ function mapLayer({ streets, areas }, position, toSketch) {
     streetLabels(projected));
 }
 
-function sketch({ cards, quiet, scale, selected, destination, destinationOffset, map, position }) {
-  const toSketch = (meters) => (meters * SKETCH_REACH) / scale;
-  const place = ({ offset }) => ({ x: round1(toSketch(offset.east)), y: round1(-toSketch(offset.north)) });
+function sketch({ cards, quiet, frame, selected, destination, destinationOffset, map, position }) {
+  const { center, unitsPerMeter } = frame;
+  const toFrame = ({ east, north }) => [round1((east - center.east) * unitsPerMeter), round1(-(north - center.north) * unitsPerMeter)];
+  const place = ({ offset }) => {
+    const [x, y] = toFrame(offset);
+    return { x, y };
+  };
+  const you = place({ offset: { east: 0, north: 0 } });
 
   const quietMarks = quiet.map((stop) => {
     const { x, y } = place(stop);
@@ -276,8 +276,9 @@ function sketch({ cards, quiet, scale, selected, destination, destinationOffset,
       svg("text", { x, y: y + LABEL_SHIFT, "text-anchor": "middle" }, stop.code));
   });
 
-  const scaleMeters = SCALE_BAR_STEPS.findLast((step) => step <= scale / 2) ?? SCALE_BAR_STEPS[0];
-  const scaleLength = round1(toSketch(scaleMeters));
+  const visibleHalfWidthMeters = SKETCH_HALF_WIDTH / unitsPerMeter;
+  const scaleMeters = SCALE_BAR_STEPS.findLast((step) => step <= visibleHalfWidthMeters / 3) ?? SCALE_BAR_STEPS[0];
+  const scaleLength = round1(scaleMeters * unitsPerMeter);
   const [barX, barY] = [-SKETCH_HALF_WIDTH + 8, SKETCH_HALF_HEIGHT - 8];
   return svg("svg", {
     class: "sketch",
@@ -291,16 +292,16 @@ function sketch({ cards, quiet, scale, selected, destination, destinationOffset,
         svg("feTurbulence", { type: "fractalNoise", baseFrequency: 0.05, numOctaves: 2, seed: 7 }),
         svg("feDisplacementMap", { in: "SourceGraphic", scale: WOBBLE })),
     ),
-    map && mapLayer(map, position, toSketch),
+    map && mapLayer(map, position, toFrame),
     svg("path", { class: "sketch-scale", d: `M${barX},${barY - 3} L${barX},${barY} L${barX + scaleLength},${barY} L${barX + scaleLength},${barY - 3}` }),
     svg("text", { class: "sketch-note", x: barX + scaleLength + 4, y: barY }, `${scaleMeters} m`),
     svg("text", { class: "sketch-note", x: SKETCH_HALF_WIDTH - 8, y: -SKETCH_HALF_HEIGHT + 12, "text-anchor": "end" }, "N ↑"),
     quietMarks,
     stopBoxes,
-    destinationOffset && destinationMarker(destinationOffset, destination.label, toSketch),
+    destinationOffset && destinationMarker(destinationOffset, destination.label, toFrame),
     svg("g", { class: "sketch-you", "aria-hidden": "true" },
-      svg("circle", { r: YOU_RADIUS }),
-      svg("text", { x: 0, y: -YOU_RADIUS - 4, "text-anchor": "middle" }, "you")));
+      svg("circle", { cx: you.x, cy: you.y, r: YOU_RADIUS }),
+      svg("text", { x: you.x, y: you.y - YOU_RADIUS - 4, "text-anchor": "middle" }, "you")));
 }
 
 export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {

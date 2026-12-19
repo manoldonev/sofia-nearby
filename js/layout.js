@@ -38,3 +38,31 @@ export function placeBoxes(points, { width, height, frame }) {
   }
   return boxes;
 }
+
+export const SKETCH_FRAME = { halfWidth: 160, halfHeight: 120 };
+// Room at the frame's edge for a stop's box, and a nudge row beside it.
+const FIT_PADDING_X = 34;
+const FIT_PADDING_Y = 26;
+// The tightest view: a lone stop next to you still shows a few blocks around.
+const MIN_HALF_SPAN_M = 120;
+
+// The view that fits you and the stops: its center, in meters east and north of you, and its zoom.
+export function sketchFrame(offsets) {
+  const points = [{ east: 0, north: 0 }, ...offsets];
+  const span = (key) => {
+    const values = points.map((point) => point[key]);
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    return { middle: (low + high) / 2, half: Math.max((high - low) / 2, MIN_HALF_SPAN_M) };
+  };
+  const east = span("east");
+  const north = span("north");
+  const unitsPerMeter = Math.min(
+    (SKETCH_FRAME.halfWidth - FIT_PADDING_X) / east.half,
+    (SKETCH_FRAME.halfHeight - FIT_PADDING_Y) / north.half,
+  );
+  return { center: { east: east.middle, north: north.middle }, unitsPerMeter };
+}
+
+// How far from you the frame's farthest corner lies, for loading map tiles.
+export const frameReachMeters = ({ center, unitsPerMeter }) =>
+  Math.hypot(Math.abs(center.east) + SKETCH_FRAME.halfWidth / unitsPerMeter, Math.abs(center.north) + SKETCH_FRAME.halfHeight / unitsPerMeter);

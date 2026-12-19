@@ -5,7 +5,6 @@ const STOP_ID_PREFIX = /^[A-Z]+/i;
 const ARRIVAL_GRACE_S = 30;
 const STALE_FEED_S = 300;
 const FALLBACK_STOP_COUNT = 3;
-const WIDENED_RADAR_PADDING = 1.1;
 const UNKNOWN_ROUTE = { color: "666666", textColor: "FFFFFF", kind: "" };
 
 export const stopCode = (stopId) => stopId.replace(STOP_ID_PREFIX, "");
@@ -122,6 +121,5 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
       lines: lines.map((line) => ({ ...line, route: resolveRoute(network.routes, line.routeId) })),
     });
   }
-  const scale = widened ? Math.max(...stops.map((stop) => stop.distance)) * WIDENED_RADAR_PADDING : radius;
-  return { cards, quiet, widened, scale };
+  return { cards, quiet, widened };
 }

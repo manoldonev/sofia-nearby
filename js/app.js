@@ -5,6 +5,7 @@ import { indexMetro } from "./metro.js";
 import { feedIsStale, indexNetwork, stopBoard, withStopCodes } from "./model.js";
 import { createPicker } from "./picker.js";
 import { buildPlaceIndex, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
+import { frameReachMeters, sketchFrame } from "./layout.js";
 import { createStreetLoader, mapFrom, tilesAround } from "./streets.js";
 import { towardOptions } from "./toward.js";
 import { createView } from "./view.js";
@@ -95,9 +96,6 @@ const picker = createPicker({
   },
 });
 
-// The sketch frame is wider than the search radius; this covers its far corners.
-const SKETCH_CORNER_FACTOR = 1.95;
-const sketchReachMeters = (scale) => scale * SKETCH_CORNER_FACTOR;
 const streetTiles = createStreetLoader(DataUrl.STREETS, () => render());
 
 const nowSeconds = () => Date.now() / 1000;
@@ -216,11 +214,14 @@ function render() {
   const common = { network: state.network, trips: usable ? state.trips : null, position: state.position, radius: state.radius, now };
   const { destination } = state;
   const board = stopBoard({ ...common, horizon: HORIZON_S });
-  const tiles = tilesAround(state.position, sketchReachMeters(board.scale));
+  const framed = board.cards.length > 0 ? board.cards.map((card) => card.stop) : board.quiet;
+  const frame = sketchFrame(framed.map((stop) => stop.offset));
+  const tiles = tilesAround(state.position, frameReachMeters(frame));
   streetTiles.request(tiles);
   view.showBoard({
     ...board,
     position: state.position,
+    frame,
     map: mapFrom(streetTiles.loaded(tiles)),
     now,
     radius: state.radius,
