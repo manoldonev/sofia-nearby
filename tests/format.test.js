@@ -22,6 +22,11 @@ test("a departure that leaves before you can walk to the stop is marked missed",
   assert.deepEqual(parts.map((part) => part.missed), [true, false]);
 });
 
+test("missed departures do not crowd out the ones you can catch: only the last missed one leads", () => {
+  const { parts } = formatWaits([1010, 1040, 1100, 1400, 1700, 2000, 2300], 1000, 300);
+  assert.deepEqual(parts.map((part) => [part.text, part.missed]), [["1", true], ["6", false], ["11", false], ["16", false]]);
+});
+
 test("the status shows the data's age and flags a failed or stale feed", () => {
   assert.deepEqual(describeStatus({ accuracy: 12.4, feedAgeSeconds: 14, stale: false }), { text: "GPS ±12 m · live data 14 s old", problem: false });
   assert.deepEqual(describeStatus({ feedAgeSeconds: 600, stale: true }), { text: "Locating… · live data 10 min old", problem: true });
@@ -29,6 +34,7 @@ test("the status shows the data's age and flags a failed or stale feed", () => {
   assert.deepEqual(describeStatus({ accuracy: 8, feedError: "timed out", feedAgeSeconds: 900, stale: true }),
     { text: "GPS ±8 m · Live data failed (timed out), last update 15 min old", problem: true });
   assert.deepEqual(describeStatus({ accuracy: 8 }), { text: "GPS ±8 m · loading live data…", problem: false });
+  assert.deepEqual(describeStatus({ accuracy: 240, feedAgeSeconds: 14, stale: false }), { text: "GPS rough, ±240 m · live data 14 s old", problem: true });
 });
 
 test("a location timeout is not reported as blocked permission", () => {

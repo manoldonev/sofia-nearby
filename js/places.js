@@ -8,6 +8,11 @@ const MAX_RESULTS = 8;
 // Bulgarian adds the definite article as a suffix: "летището", "стадиона", "ректората".
 const ARTICLE_SUFFIXES = ["ta", "to", "te", "at", "yat", "a", "ya"];
 const MIN_STEM_LENGTH = 4;
+const MAX_LABEL_LENGTH = 40;
+// Control and invisible formatting characters, bidi overrides included.
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}]/gu;
+
+export const cleanLabel = (label) => label.replace(HIDDEN_CHARACTERS, "").trim().slice(0, MAX_LABEL_LENGTH);
 
 // Bulgaria's official streamlined romanization, so "Lozenets" and "Лозенец" meet.
 const LATIN = {
@@ -72,7 +77,7 @@ export function parseDestinationLink(hash) {
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   let label = "Pinned place";
   try {
-    label = match[3] ? decodeURIComponent(match[3]) : label;
+    label = (match[3] && cleanLabel(decodeURIComponent(match[3]))) || label;
   } catch {}
   return { lat, lon, label };
 }

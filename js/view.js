@@ -1,5 +1,5 @@
-import { classes, html, present, svg } from "./dom.js";
-import { formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./format.js";
+import { announce, classes, html, localName, present, svg } from "./dom.js";
+import { firstCatchable, formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./format.js";
 import { offsetMeters, walkSeconds } from "./geo.js";
 import { placeBoxes, SKETCH_FRAME } from "./layout.js";
 
@@ -25,6 +25,10 @@ const MAJOR_LABEL_OVERHANG = 0.6;
 const STREET_LABEL_MAX_BEND = (25 * Math.PI) / 180;
 const PARK_LABEL_UNITS_PER_CHAR = 6.9;
 const SCALE_BAR_STEPS = [50, 100, 200, 500, 1000];
+const CULL_MARGIN = 10;
+const MIN_TEXT_CONTRAST = 4.5;
+const DARK_TEXT = "101820";
+const LIGHT_TEXT = "FFFFFF";
 
 const round1 = (value) => Math.round(value * 10) / 10;
 const cardId = (code) => `stop-${code}`;
@@ -32,71 +36,100 @@ const walkText = (meters) => `${roundDistance(meters)} m walk`;
 const where = (stop) => `${walkText(stop.distance)} ${stop.direction}`;
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
+function luminance(hex) {
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const contrast = (a, b) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+// The operator's colors keep the fill; the text flips to dark where white would be unreadable.
+function readableText(background, text) {
+  if (contrast(background, text) >= MIN_TEXT_CONTRAST) return text;
+  return contrast(background, DARK_TEXT) >= contrast(background, LIGHT_TEXT) ? DARK_TEXT : LIGHT_TEXT;
+}
+
 function routeBadge(route) {
-  return html("span", { class: "route-badge", style: { background: `#${route.color}`, color: `#${route.textColor}` } }, route.name);
+  return html("span", { class: "route-badge", style: { background: `#${route.color}`, color: `#${readableText(route.color, route.textColor)}` } }, route.name);
 }
 
 function waitsText(times, now, walk) {
   const { parts, showMinuteUnit } = formatWaits(times, now, walk);
   const spans = parts.flatMap((part, index) => [
     index > 0 && " · ",
-    html("span", { class: classes(part.missed && "missed"), title: part.missed ? "Leaves before you can walk there" : undefined }, part.text),
+    html("span", { class: classes(part.missed && "missed") }, part.text, part.missed && html("span", { class: "sr-only" }, " (too soon to catch)")),
   ]);
   return html("span", { class: "waits" }, spans, showMinuteUnit && html("small", {}, " min"));
 }
 
 function departureRow({ route, destination, times }, now, walk) {
-  const heading = destination ? `to ${titleCase(destination)}` : "";
   return html("div", { class: "departure" },
     routeBadge(route),
-    html("span", { class: "destination" }, sentence([route.kind, heading].filter(Boolean).join(" "))),
+    html("span", { class: "destination" }, sentence(route.kind || ""), destination && [" to ", localName(titleCase(destination))]),
     waitsText(times, now, walk));
 }
 
 function stopCard({ stop, lines, towards }, board) {
   const walk = walkSeconds(stop.distance);
+  const selected = board.selected === stop.code;
+  const byFirstCatchable = lines.toSorted((a, b) => firstCatchable(a.times, board.now, walk) - firstCatchable(b.times, board.now, walk));
   return html("section", {
-    class: classes("stop", board.selected === stop.code && "selected"),
+    class: classes("stop", selected && "selected"),
     id: cardId(stop.code),
     "data-code": stop.code,
+    "aria-labelledby": `${cardId(stop.code)}-name`,
+    "aria-current": selected ? "true" : undefined,
   },
     html("div", { class: "stop-head" },
       html("span", { class: "stop-code" }, stop.code),
-      html("span", { class: "stop-name" }, titleCase(stop.name)),
+      html("h2", { class: "stop-name", id: `${cardId(stop.code)}-name` }, localName(titleCase(stop.name))),
       html("span", { class: "stop-distance" }, where(stop))),
-    towards.length > 0 && html("div", { class: "towards" }, `toward ${towards.map(titleCase).join(" · ")}`),
-    lines.map((line) => departureRow(line, board.now, walk)));
+    towards.length > 0 && html("div", { class: "towards" }, "toward ", towards.flatMap((name, index) => [index > 0 && " · ", localName(titleCase(name))])),
+    byFirstCatchable.map((line) => departureRow(line, board.now, walk)));
 }
 
 function quietSummary(stops, afterCards) {
   const count = `${stops.length}${afterCards ? " more" : ""} ${stops.length === 1 ? "stop" : "stops"}`;
   return html("section", { class: "stop quiet" },
-    html("div", { class: "stop-name" }, `${count} with no live arrivals in the next hour`),
+    html("h2", { class: "stop-name" }, `${count} with no live arrivals in the next hour`),
     html("div", { class: "note" },
       stops.map((stop) => `${titleCase(stop.name)} ${stop.code} (${roundDistance(stop.distance)} m)`).join(" · ")));
 }
 
 function stopRef({ code, name }) {
-  return [code && html("span", { class: "stop-code small" }, code), code ? " " : "", titleCase(name)];
+  return [code && html("span", { class: "stop-code small" }, code), code ? " " : "", localName(titleCase(name))];
 }
 
 function transitOption(option, now) {
   const { route, headsign, board, metro, surface } = option;
   const next = metro ?? surface;
   const title = next
-    ? `${sentence(route.kind)} to ${titleCase(next.board.name)}, then ${next.route.name} to ${titleCase(next.headsign)}`
-    : `${sentence(route.kind)} to ${titleCase(headsign)}`;
-  const leaves = `${option.kind.startsWith("metro") ? "scheduled " : ""}in ${formatMinutes(board.time - now)}`;
+    ? [`${sentence(route.kind)} to `, localName(titleCase(next.board.name)), `, then ${next.route.name} to `, localName(titleCase(next.headsign))]
+    : [`${sentence(route.kind)} to `, localName(titleCase(headsign))];
+  const scheduled = option.kind.startsWith("metro") ? "scheduled " : "";
+  const leaveIn = board.time - now - board.walk;
   return html("button", { type: "button", class: classes("option", option.hurry && "hurry"), "data-code": board.code ?? undefined, "data-scroll": board.code ? "" : undefined },
     html("span", { class: "option-badges" }, routeBadge(route), next && routeBadge(next.route)),
     html("span", { class: "option-body" },
       html("span", { class: "option-title" }, title),
       html("span", { class: "option-detail" },
-        stopRef(board), ` · ${formatMinutes(board.walk)} walk`, board.toward && ` · toward ${titleCase(board.toward)}`),
+        stopRef(board), ` · ${formatMinutes(board.walk)} walk`, board.toward && [" · toward ", localName(titleCase(board.toward))]),
       html("span", { class: "option-detail" },
-        option.hurry && html("strong", { class: "leave-now" }, "Leave now · "),
-        `leaves ${leaves}`, next && ` · change ${formatClock(next.board.time)}`, ` · arrive ~${formatClock(option.arrival)}`)),
-    html("span", { class: "option-total" }, formatMinutes(option.arrival - now)));
+        option.hurry
+          ? html("strong", { class: "leave-now" }, "Leave now")
+          : html("strong", { class: "leave-in" }, `Leave in ${formatMinutes(leaveIn)}`),
+        ` · ${scheduled}departs ${formatClock(board.time)}`, next && ` · change ${formatClock(next.board.time)}`, ` · arrive ~${formatClock(option.arrival)}`)),
+    tripTotal(option.arrival - now));
+}
+
+function tripTotal(seconds) {
+  return html("span", { class: "option-total" }, formatMinutes(seconds), html("small", {}, "trip"));
 }
 
 function walkOption(option, now) {
@@ -106,15 +139,21 @@ function walkOption(option, now) {
     html("span", { class: "option-body" },
       html("span", { class: "option-title" }, `Walk all the way · ${distance}`),
       html("span", { class: "option-detail" }, `arrive ~${formatClock(option.arrival)}`)),
-    html("span", { class: "option-total" }, formatMinutes(option.arrival - now)));
+    tripTotal(option.arrival - now));
 }
 
-function optionList({ options, destination, liveMissing, now }) {
-  return html("section", { class: "options", "aria-label": `Ways to ${destination.label}` },
-    html("h2", { class: "options-title" }, `To ${destination.label}`),
+function emptyOptionsText({ livePending, liveMissing, canWiden }) {
+  if (livePending || liveMissing) return "No metro trip or walk fits; buses, trams and trolleys show once live data is in.";
+  return canWiden ? "No trip from the stops in range. Try a wider radius." : "No trip with at most one change found from here.";
+}
+
+function optionList({ options, destination, livePending, liveMissing, canWiden, now }) {
+  return html("section", { class: "options", "aria-labelledby": "options-title" },
+    html("h2", { class: "options-title", id: "options-title", tabindex: -1 }, `To ${destination.label}`),
+    livePending && html("p", { class: "note" }, "Loading buses, trams and trolleys…"),
     liveMissing && html("p", { class: "note" }, "No live data: buses, trams and trolleys are left out."),
     options.length === 0
-      ? html("p", { class: "note" }, "No direct trip from the stops in range. Try a wider radius.")
+      ? html("p", { class: "note" }, emptyOptionsText({ livePending, liveMissing, canWiden }))
       : options.map((option) => (option.kind === "walk" ? walkOption(option, now) : transitOption(option, now))),
     html("p", { class: "note fine-print" }, "Direct trips, plus one change to or from the metro. Arrival times are estimates; metro times come from the timetable."));
 }
@@ -222,9 +261,18 @@ function parkLayer(areas, project) {
 
 // Streets are drawn twice, a wide ink stroke under a narrower paper stroke, so each reads as
 // a pair of kerbs and crossings open up like a hand-drawn junction.
-function mapLayer({ streets, areas }, position, toFrame) {
+// Drops features that cannot reach the frame, so the browser draws only what shows.
+function crossesFrame(points) {
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return Math.min(...xs) < SKETCH_HALF_WIDTH + CULL_MARGIN && Math.max(...xs) > -SKETCH_HALF_WIDTH - CULL_MARGIN
+    && Math.min(...ys) < SKETCH_HALF_HEIGHT + CULL_MARGIN && Math.max(...ys) > -SKETCH_HALF_HEIGHT - CULL_MARGIN;
+}
+
+function mapLayer({ streets, areas: allAreas }, position, toFrame) {
   const project = (point) => toFrame(offsetMeters(position, point));
-  const projected = streets.map((street) => ({ ...street, points: street.points.map(project) }));
+  const projected = streets.map((street) => ({ ...street, points: street.points.map(project) })).filter((street) => crossesFrame(street.points));
+  const areas = allAreas.filter((area) => crossesFrame(area.points.map(project)));
   const major = projected.filter((street) => street.kind < 2);
   const minor = projected.filter((street) => street.kind === 2);
   return svg("g", { class: "sketch-map", "clip-path": "url(#sketch-clip)", "aria-hidden": "true" },
@@ -263,6 +311,7 @@ function sketch({ cards, quiet, frame, selected, destination, destinationOffset,
   const stopBoxes = placed.toReversed().map(({ stop, at, x, y }) => {
     return svg("g", {
       class: classes("sketch-stop", selected === stop.code && "selected"),
+      "aria-pressed": String(selected === stop.code),
       "data-code": stop.code,
       "data-scroll": "",
       role: "button",
@@ -312,6 +361,7 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
   const refresh = document.getElementById("refresh");
   const asOf = document.getElementById("as-of");
 
+  let shownMarkup = "";
   const radiusButtons = radii.map((radius) => html("button", { type: "button", "data-radius": radius }, `${radius} m`));
   chips.replaceChildren(...radiusButtons);
 
@@ -359,26 +409,40 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
       status.classList.toggle("problem", problem);
     },
 
+    // aria-disabled rather than disabled, so a focused button keeps focus through each poll.
     setRefreshing(refreshing) {
-      refresh.disabled = refreshing;
+      refresh.setAttribute("aria-disabled", String(refreshing));
     },
 
+    announce,
+
     showMessage(text) {
+      shownMarkup = "";
       list.replaceChildren(html("p", { class: "message" }, text));
     },
 
+    // The board is rebuilt from scratch, but only swapped in when it differs from what is
+    // shown, so a screen reader's place and keyboard focus survive the 10 s clock ticks.
     showBoard(board) {
-      // The list is rebuilt on every update; keep keyboard focus on the same stop.
-      const focused = document.activeElement?.closest?.(".sketch-stop")?.dataset.code;
-      list.replaceChildren(...present([
+      const nodes = present([
+        board.notice && html("p", { class: "message" }, board.notice),
+        board.widened && html("p", { class: "message" }, `No stops within ${board.radius} m. Showing the nearest ${board.cards.length + board.quiet.length}.`),
         board.options && optionList(board),
         sketch(board),
-        board.widened && html("p", { class: "message" }, `No stops within ${board.radius} m. Showing the nearest ${board.cards.length + board.quiet.length}.`),
-        board.notice && html("p", { class: "message" }, board.notice),
         board.cards.map((card) => stopCard(card, board)),
         board.quiet.length > 0 && quietSummary(board.quiet, board.cards.length > 0),
-      ]));
-      if (focused) list.querySelector(`.sketch-stop[data-code="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      ]);
+      const markup = nodes.map((node) => node.outerHTML).join("");
+      if (markup === shownMarkup) return;
+      shownMarkup = markup;
+      const focused = document.activeElement?.closest?.("[data-code], #options-title");
+      const focusKey = focused && (focused.id === "options-title" ? "#options-title" : `${focused.matches(".sketch-stop") ? ".sketch-stop" : ".option"}[data-code="${CSS.escape(focused.dataset.code)}"]`);
+      list.replaceChildren(...nodes);
+      if (focusKey) list.querySelector(focusKey)?.focus({ preventScroll: true });
+    },
+
+    focusOptions() {
+      list.querySelector("#options-title")?.focus();
     },
   };
 }

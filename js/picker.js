@@ -1,4 +1,4 @@
-import { classes, html, present } from "./dom.js";
+import { announce, classes, html, localName, present } from "./dom.js";
 import { roundDistance, titleCase } from "./format.js";
 import { compassPoint, offsetMeters } from "./geo.js";
 
@@ -24,10 +24,12 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
   let shownChips = [];
   let shownPlaces = [];
 
+  // Picking rebuilds the bar under the focused button; focus goes on to the answer.
   const pick = (destination) => {
     dialog.close();
     onPick(destination);
   };
+  const focusBar = () => bar.querySelector(".where-to")?.focus();
 
   bar.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -37,14 +39,22 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
       results.replaceChildren();
       dialog.showModal();
       search.focus();
-    } else if (button.dataset.action === "clear") onClear();
-    else if (button.dataset.chip !== undefined) {
+    } else if (button.dataset.action === "clear") {
+      onClear();
+      focusBar();
+    } else if (button.dataset.chip !== undefined) {
       const { label, lat, lon } = shownChips[Number(button.dataset.chip)];
       onPick({ label, lat, lon });
     }
   });
 
   search.addEventListener("input", () => onSearch(search.value));
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || shownResults.length === 0) return;
+    event.preventDefault();
+    const [place] = shownResults;
+    pick({ label: placeLabel(place), lat: place.lat, lon: place.lon });
+  });
 
   results.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-result]");
@@ -57,8 +67,10 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
     const button = event.target.closest("button");
     if (!button) return;
     const index = Number(button.dataset.index);
-    if (button.dataset.action === "remove") onRemovePlace(index);
-    else pick(shownPlaces[index]);
+    if (button.dataset.action === "remove") {
+      onRemovePlace(index);
+      (saved.querySelector(`[data-index="${index}"]`) ?? saved.querySelector("button") ?? search).focus();
+    } else pick(shownPlaces[index]);
   });
 
   saveForm.addEventListener("submit", (event) => {
@@ -96,12 +108,19 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
       saveForm.querySelector("button").disabled = !canSaveHere;
     },
 
-    showResults(places, near) {
+    showResults(places, near, { query = "", loading = false } = {}) {
       shownResults = places;
+      if (places.length === 0) {
+        const text = loading ? "Loading places…" : query.trim() ? "No match. Try a neighborhood, landmark or stop name." : "";
+        results.replaceChildren(...present([text && html("li", { class: "note" }, text)]));
+        announce(text);
+        return;
+      }
+      announce(`${places.length} ${places.length === 1 ? "place" : "places"} found`);
       results.replaceChildren(...places.map((place, index) =>
         html("li", {},
           html("button", { type: "button", class: "place", "data-result": index },
-            html("span", { class: "place-name" }, placeLabel(place)),
+            localName(placeLabel(place), { class: "place-name" }),
             place.code && html("span", { class: "stop-code small" }, place.code),
             near && html("span", { class: "place-where" }, whereFrom(near, place))))));
     },

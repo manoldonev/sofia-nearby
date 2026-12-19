@@ -63,6 +63,8 @@ export function sketchFrame(offsets) {
   return { center: { east: east.middle, north: north.middle }, unitsPerMeter };
 }
 
-// How far from you the frame's farthest corner lies, for loading map tiles.
-export const frameReachMeters = ({ center, unitsPerMeter }) =>
-  Math.hypot(Math.abs(center.east) + SKETCH_FRAME.halfWidth / unitsPerMeter, Math.abs(center.north) + SKETCH_FRAME.halfHeight / unitsPerMeter);
+// The frame's half width and half height in meters, for loading the map tiles it shows.
+export const frameHalfExtentMeters = ({ unitsPerMeter }) => ({
+  east: SKETCH_FRAME.halfWidth / unitsPerMeter,
+  north: SKETCH_FRAME.halfHeight / unitsPerMeter,
+});

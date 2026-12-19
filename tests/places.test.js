@@ -36,4 +36,5 @@ test("a destination link round-trips, and a malformed one is ignored", () => {
   assert.equal(parseDestinationLink("#to=95,23,x"), null);
   assert.equal(parseDestinationLink("#somewhere"), null);
   assert.equal(parseDestinationLink("#to=42.7,23.3").label, "Pinned place");
+  assert.equal(parseDestinationLink(`#to=42.7,23.3,${encodeURIComponent("Home\u202E" + "x".repeat(100))}`).label, "Home" + "x".repeat(36));
 });

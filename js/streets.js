@@ -5,9 +5,9 @@ const COORDINATE_SCALE = 1e5;
 const METERS_PER_DEGREE_LAT = 110_540;
 const METERS_PER_DEGREE_LON_AT_EQUATOR = 111_320;
 
-export function tilesAround({ lat, lon }, meters) {
-  const dLat = meters / METERS_PER_DEGREE_LAT;
-  const dLon = meters / (METERS_PER_DEGREE_LON_AT_EQUATOR * Math.cos((lat * Math.PI) / 180));
+export function tilesAround({ lat, lon }, halfEast, halfNorth = halfEast) {
+  const dLat = halfNorth / METERS_PER_DEGREE_LAT;
+  const dLon = halfEast / (METERS_PER_DEGREE_LON_AT_EQUATOR * Math.cos((lat * Math.PI) / 180));
   const keys = [];
   for (let x = Math.floor((lon - dLon) / TILE_DEGREES); x <= Math.floor((lon + dLon) / TILE_DEGREES); x++) {
     for (let y = Math.floor((lat - dLat) / TILE_DEGREES); y <= Math.floor((lat + dLat) / TILE_DEGREES); y++) keys.push(`${x}_${y}`);

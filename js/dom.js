@@ -16,3 +16,14 @@ function build(node, attributes, children) {
 export const html = (tag, attributes = {}, ...children) => build(document.createElement(tag), attributes, children);
 export const svg = (tag, attributes = {}, ...children) => build(document.createElementNS(SVG_NS, tag), attributes, children);
 export const classes = (...names) => names.filter(Boolean).join(" ");
+
+const CYRILLIC = /\p{Script=Cyrillic}/u;
+// Names from the network and OpenStreetMap are mostly Bulgarian; screen readers need to know.
+export const localName = (text, attributes = {}) =>
+  html("span", { ...attributes, lang: CYRILLIC.test(text) ? "bg" : undefined }, text);
+
+// Screen readers hear this; nobody sees it.
+export function announce(text) {
+  const region = document.getElementById("announcer");
+  if (region) region.textContent = text;
+}

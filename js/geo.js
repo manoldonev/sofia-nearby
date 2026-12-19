@@ -14,6 +14,12 @@ export function offsetMeters(from, to) {
   };
 }
 
+export function moveBy(point, { east, north }) {
+  const lat = point.lat + north / (RADIANS_PER_DEGREE * EARTH_RADIUS_M);
+  const meanLatitude = ((point.lat + lat) / 2) * RADIANS_PER_DEGREE;
+  return { lat, lon: point.lon + east / (RADIANS_PER_DEGREE * Math.cos(meanLatitude) * EARTH_RADIUS_M) };
+}
+
 export function distanceMeters(from, to) {
   const { east, north } = offsetMeters(from, to);
   return Math.hypot(east, north);
