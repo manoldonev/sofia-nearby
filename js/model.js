@@ -56,7 +56,7 @@ export function departures(trips, codes, stopNames, { now, horizon }) {
 
 // The last stop with a known name other than this one: a loop trip ends where it starts,
 // and naming the stop you stand at as the destination says nothing.
-function destinationName(stops, index, stopNames) {
+export function destinationName(stops, index, stopNames) {
   const here = stopNames.get(stops[index].code);
   for (let i = stops.length - 1; i > index; i--) {
     const name = stopNames.get(stops[i].code);
@@ -90,7 +90,7 @@ export function directions(trips, codes, stopNames, limit = 2) {
   );
 }
 
-function nextOtherName(stops, index, stopNames) {
+export function nextOtherName(stops, index, stopNames) {
   const here = stopNames.get(stops[index].code);
   for (let i = index + 1; i < stops.length; i++) {
     const name = stopNames.get(stops[i].code);
@@ -100,6 +100,8 @@ function nextOtherName(stops, index, stopNames) {
 }
 
 // `trips` is null until a usable feed exists; until then no stop counts as quiet.
+export const resolveRoute = (routes, routeId) => ({ name: routeId, ...UNKNOWN_ROUTE, ...routes[routeId] });
+
 export function stopBoard({ network, trips, position, radius, now, horizon }) {
   const { stops, widened } = nearbyStops(network.stops, position, radius);
   const codes = stops.map((stop) => stop.code);
@@ -117,7 +119,7 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
     cards.push({
       stop,
       towards: towardsByStop.get(stop.code),
-      lines: lines.map((line) => ({ ...line, route: { name: line.routeId, ...UNKNOWN_ROUTE, ...network.routes[line.routeId] } })),
+      lines: lines.map((line) => ({ ...line, route: resolveRoute(network.routes, line.routeId) })),
     });
   }
   const scale = widened ? Math.max(...stops.map((stop) => stop.distance)) * WIDENED_RADAR_PADDING : radius;

@@ -1,23 +1,50 @@
 import { describeLocationError, describeStatus } from "./format.js";
-import { distanceMeters } from "./geo.js";
+import { distanceMeters, offsetMeters } from "./geo.js";
 import { parseTripUpdates } from "./gtfs-realtime.js";
+import { indexMetro } from "./metro.js";
 import { feedIsStale, indexNetwork, stopBoard, withStopCodes } from "./model.js";
+import { createPicker } from "./picker.js";
+import { buildPlaceIndex, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
+import { createStreetLoader, mapFrom, tilesAround } from "./streets.js";
+import { towardOptions } from "./toward.js";
 import { createView } from "./view.js";
 
 const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
-const NETWORK_URL = "data/network.json";
+const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };
 const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
-const RADIUS_STORAGE_KEY = "radius";
+const StorageKey = { RADIUS: "radius", PLACES: "places", RECENTS: "recentDestinations" };
+const MAX_PLACES = 6;
+const MAX_RECENTS = 3;
 const FEED_REFRESH_MS = 30_000;
 const FEED_TIMEOUT_MS = 15_000;
 const CLOCK_TICK_MS = 10_000;
 const HORIZON_S = 3600;
 const BOARD_MOVE_THRESHOLD_M = 10;
 
+// Storage throws when the browser blocks it; settings then last only for this visit.
+function readStored(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+const storedRadius = readStored(StorageKey.RADIUS, DEFAULT_RADIUS);
+
 const state = {
   network: null,
   networkError: null,
+  metro: null,
+  placeIndex: [],
   position: null,
   boardPosition: null,
   locationProblem: null,
@@ -26,15 +53,18 @@ const state = {
   fetchedAt: 0,
   feedError: null,
   fetching: false,
-  radius: savedRadius(),
+  radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
+  destination: parseDestinationLink(location.hash),
+  places: readStored(StorageKey.PLACES, []),
+  recents: readStored(StorageKey.RECENTS, []),
 };
 
 const view = createView({
   radii: RADII,
   onRadiusChange(radius) {
     state.radius = radius;
-    saveRadius(radius);
+    writeStored(StorageKey.RADIUS, radius);
     view.showRadius(radius);
     render();
   },
@@ -45,22 +75,51 @@ const view = createView({
   },
 });
 
+const picker = createPicker({
+  onPick: setDestination,
+  onClear: () => setDestination(null),
+  onSearch(query) {
+    picker.showResults(searchPlaces(state.placeIndex, query, state.position), state.position);
+  },
+  onSavePlace(label) {
+    if (!state.position) return;
+    const place = { label, lat: state.position.lat, lon: state.position.lon };
+    state.places = [...state.places.filter((p) => p.label !== label), place].slice(-MAX_PLACES);
+    writeStored(StorageKey.PLACES, state.places);
+    showDestinations();
+  },
+  onRemovePlace(index) {
+    state.places = state.places.filter((_, i) => i !== index);
+    writeStored(StorageKey.PLACES, state.places);
+    showDestinations();
+  },
+});
+
+// The sketch frame is wider than the search radius; this covers its far corners.
+const SKETCH_CORNER_FACTOR = 1.95;
+const sketchReachMeters = (scale) => scale * SKETCH_CORNER_FACTOR;
+const streetTiles = createStreetLoader(DataUrl.STREETS, () => render());
+
 const nowSeconds = () => Date.now() / 1000;
 
-// Storage throws when the browser blocks it; the radius then lasts only for this visit.
-function savedRadius() {
-  try {
-    const radius = Number(localStorage.getItem(RADIUS_STORAGE_KEY));
-    return RADII.includes(radius) ? radius : DEFAULT_RADIUS;
-  } catch {
-    return DEFAULT_RADIUS;
+function setDestination(destination) {
+  state.destination = destination;
+  if (destination) {
+    state.recents = [destination, ...state.recents.filter((r) => r.label !== destination.label)].slice(0, MAX_RECENTS);
+    writeStored(StorageKey.RECENTS, state.recents);
   }
+  history.replaceState(null, "", destination ? destinationLink(destination) : location.pathname + location.search);
+  showDestinations();
+  render();
 }
 
-function saveRadius(radius) {
-  try {
-    localStorage.setItem(RADIUS_STORAGE_KEY, String(radius));
-  } catch {}
+function showDestinations() {
+  picker.showDestinations({
+    active: state.destination,
+    places: state.places,
+    recents: state.recents,
+    canSaveHere: Boolean(state.position),
+  });
 }
 
 async function fetchOk(url, options) {
@@ -69,11 +128,7 @@ async function fetchOk(url, options) {
   return response;
 }
 
-async function loadNetwork() {
-  const response = await fetchOk(NETWORK_URL);
-  return indexNetwork(await response.json());
-}
-
+const fetchJson = async (url) => (await fetchOk(url)).json();
 const errorText = (error) => (error.name === "TimeoutError" ? "timed out" : error.message || String(error));
 
 async function refreshFeed() {
@@ -104,8 +159,10 @@ function watchLocation() {
   }
   navigator.geolocation.watchPosition(
     ({ coords }) => {
+      const first = !state.position;
       state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
       state.locationProblem = null;
+      if (first) showDestinations();
       const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= BOARD_MOVE_THRESHOLD_M;
       if (moved) render();
       else renderStatus(nowSeconds());
@@ -156,21 +213,24 @@ function render() {
 
   const age = feedAgeSeconds(now);
   const usable = age !== undefined && !feedIsStale(age);
-  const board = stopBoard({
-    network: state.network,
-    trips: usable ? state.trips : null,
-    position: state.position,
-    radius: state.radius,
-    now,
-    horizon: HORIZON_S,
-  });
+  const common = { network: state.network, trips: usable ? state.trips : null, position: state.position, radius: state.radius, now };
+  const { destination } = state;
+  const board = stopBoard({ ...common, horizon: HORIZON_S });
+  const tiles = tilesAround(state.position, sketchReachMeters(board.scale));
+  streetTiles.request(tiles);
   view.showBoard({
     ...board,
+    position: state.position,
+    map: mapFrom(streetTiles.loaded(tiles)),
     now,
     radius: state.radius,
     accuracy: state.position.accuracy,
     selected: state.selected,
     notice: usable ? undefined : liveDataNotice(),
+    destination,
+    destinationOffset: destination && offsetMeters(state.position, destination),
+    options: destination ? towardOptions({ ...common, metro: state.metro, destination }) : null,
+    liveMissing: !usable && Boolean(state.trips || state.feedError),
   });
   state.boardPosition = state.position;
 }
@@ -181,21 +241,35 @@ const whileVisible = (update) => () => {
 
 function scheduleUpdates() {
   document.addEventListener("visibilitychange", whileVisible(refreshFeed));
+  window.addEventListener("hashchange", () => {
+    const destination = parseDestinationLink(location.hash);
+    if (destination) setDestination(destination);
+  });
   setInterval(whileVisible(refreshFeed), FEED_REFRESH_MS);
   setInterval(whileVisible(render), CLOCK_TICK_MS);
 }
 
+async function loadData() {
+  const [network, metro, places] = await Promise.allSettled([DataUrl.NETWORK, DataUrl.METRO, DataUrl.PLACES].map(fetchJson));
+  if (network.status === "rejected") {
+    state.networkError = errorText(network.reason);
+    return;
+  }
+  state.network = indexNetwork(network.value);
+  view.showDataDate(state.network.asOf);
+  if (metro.status === "fulfilled") state.metro = indexMetro(metro.value);
+  const osmPlaces = places.status === "fulfilled" ? places.value.places : [];
+  state.placeIndex = buildPlaceIndex({ network: state.network, metro: state.metro, osmPlaces });
+}
+
 async function start() {
   view.showRadius(state.radius);
+  showDestinations();
   watchLocation();
   refreshFeed();
   scheduleUpdates();
-  try {
-    state.network = await loadNetwork();
-    view.showDataDate(state.network.asOf);
-  } catch (error) {
-    state.networkError = errorText(error);
-  }
+  await loadData();
+  showDestinations();
   render();
 }
 

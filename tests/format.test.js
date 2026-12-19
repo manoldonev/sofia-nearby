@@ -6,12 +6,20 @@ test("stop names in capitals read as title case, after spaces, dots and quotes t
   assert.equal(titleCase("ПЛ. СВ. НЕДЕЛЯ"), "Пл. Св. Неделя");
   assert.equal(titleCase("Ж.К. КРАСНА ПОЛЯНА"), "Ж.К. Красна Поляна");
   assert.equal(titleCase("КВ. МАНАСТИРСКИ ЛИВАДИ - ЗАПАД"), "Кв. Манастирски Ливади - Запад");
+  assert.equal(titleCase("СЕРДИКА II"), "Сердика II");
 });
 
+const waitTexts = ({ parts, showMinuteUnit }) => ({ text: parts.map((part) => part.text).join(" · "), showMinuteUnit });
+
 test("waits show whole minutes, the first as now when it is under a minute", () => {
-  assert.deepEqual(formatWaits([1030, 1300, 1900, 2500], 1000), { text: "now · 5 · 15", showMinuteUnit: true });
-  assert.deepEqual(formatWaits([1030], 1000), { text: "now", showMinuteUnit: false });
-  assert.deepEqual(formatWaits([970, 1240], 1000), { text: "now · 4", showMinuteUnit: true });
+  assert.deepEqual(waitTexts(formatWaits([1030, 1300, 1900, 2500], 1000)), { text: "now · 5 · 15", showMinuteUnit: true });
+  assert.deepEqual(waitTexts(formatWaits([1030], 1000)), { text: "now", showMinuteUnit: false });
+  assert.deepEqual(waitTexts(formatWaits([970, 1240], 1000)), { text: "now · 4", showMinuteUnit: true });
+});
+
+test("a departure that leaves before you can walk to the stop is marked missed", () => {
+  const { parts } = formatWaits([1060, 1300], 1000, 120);
+  assert.deepEqual(parts.map((part) => part.missed), [true, false]);
 });
 
 test("the status shows the data's age and flags a failed or stale feed", () => {

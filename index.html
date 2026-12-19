@@ -19,13 +19,29 @@
     </div>
     <div id="status">Starting…</div>
     <div class="chips" id="chips" role="group" aria-label="Search radius"></div>
+    <div class="destination-bar" id="destination" role="group" aria-label="Destination"></div>
   </header>
   <main id="list">
     <p class="message">Waiting for location…</p>
   </main>
+  <dialog id="picker" aria-labelledby="picker-title">
+    <form method="dialog" class="picker-head">
+      <h2 id="picker-title">Where to?</h2>
+      <button type="submit">Close</button>
+    </form>
+    <input id="place-search" type="search" placeholder="Area, place or stop, e.g. Lozenets, Мегапарк" autocomplete="off" aria-label="Search places">
+    <ul id="place-results" class="place-list"></ul>
+    <h3>Saved places</h3>
+    <ul id="saved-places" class="place-list"></ul>
+    <form id="save-here" class="save-here">
+      <input id="save-label" placeholder="Name this spot, e.g. Home" maxlength="24" required aria-label="Name for this spot">
+      <button type="submit">Save where I am</button>
+    </form>
+  </dialog>
   <footer>
     Live data: <a href="https://gtfs.sofiatraffic.bg">Sofia Urban Mobility Center</a>, CC BY 4.0.
-    Bus, tram and trolleybus only; metro has no live feed. Stop list as of <span id="as-of">…</span>.
+    Map and places: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL.
+    Metro times come from the timetable. Stop list as of <span id="as-of">…</span>.
   </footer>
 </body>
 </html>

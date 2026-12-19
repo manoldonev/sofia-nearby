@@ -1,6 +1,7 @@
 # Sofia Nearby
 
-Live public-transport arrivals for every stop near your phone's position in Sofia, Bulgaria.
+Live public-transport arrivals for every stop near your phone's position in Sofia, Bulgaria, and
+the quickest ways to a rough destination ("Lozenets", "НДК", "Megapark").
 A static PWA with no dependencies and no build step: <https://manoldonev.github.io/sofia-nearby/>
 
 ## How it works
@@ -10,16 +11,24 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
 - `js/gtfs-realtime.js` decodes the GTFS-realtime TripUpdates feed (protobuf).
 - `js/model.js` holds the pure logic: nearby stops, departures per stop, and each stop's
   direction (the next stop with a different name).
-- `js/view.js` builds the DOM: the radar and one card per stop.
-- `data/network.json` holds the stops and routes from the static GTFS, as of 2026-12-19.
+- `js/toward.js` ranks the ways to a destination: live direct bus, tram and trolley trips you can
+  still catch on foot, scheduled metro trips (`js/metro.js`), a live ride with one change onto the
+  metro, and walking. It is not a general route planner.
+- `js/places.js` matches a typed place in Latin or Cyrillic against OpenStreetMap places, metro
+  stations and stops; `js/picker.js` is the destination bar and search dialog. A destination is
+  kept in the URL (`#to=lat,lon,label`), so it can be bookmarked.
+- `js/view.js` builds the DOM: the destination options, a hand-drawn-style sketch of the streets,
+  parks and stops around you, and one card per stop. `js/streets.js` loads the sketch's tiles.
 
 ## Data
 
-Both sources are official and published under CC BY 4.0 by the Sofia Urban Mobility Center:
-
-- Live: <https://gtfs.sofiatraffic.bg/api/v1/trip-updates> (bus, tram and trolleybus; no metro)
-- Static: <https://gtfs.sofiatraffic.bg/api/v1/static>. `network.json` comes from `stops.txt`
-  (location_type 0, ids prefixed A, TB or TM) and `routes.txt`.
+- Transit, from the Sofia Urban Mobility Center, CC BY 4.0. Live:
+  <https://gtfs.sofiatraffic.bg/api/v1/trip-updates> (bus, tram and trolleybus; no metro).
+  Static: <https://gtfs.sofiatraffic.bg/api/v1/static>, turned into `data/network.json` and
+  `data/metro.json` by `node tools/build-data.mjs <unzipped-gtfs-dir> <as-of YYYY-MM-DD>`.
+- Places and streets, © OpenStreetMap contributors, ODbL. `data/places.json` and
+  `data/streets/` come from Geofabrik's Bulgaria extract, cut to Sofia with osmium-tool, by
+  `node tools/build-osm.mjs <sofia.osm.pbf>` (the script's header has the commands).
 
 ## Develop
 

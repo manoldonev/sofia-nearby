@@ -1,16 +1,26 @@
 const WAITS_SHOWN = 3;
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const LocationErrorCode = { PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 };
 
 export const titleCase = (name) =>
-  name.toLowerCase().replace(/(^|[\s.\-"(„])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase());
+  name.toLowerCase()
+    .replace(/(^|[\s.\-"(„])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())
+    .replace(/(^|\s)([IVX][ivx]*)(?=\s|$)/g, (_, before, numeral) => before + numeral.toUpperCase());
 
 export const roundDistance = (meters) => Math.round(meters / 10) * 10;
 
-export function formatWaits(times, now) {
-  const minutes = times.slice(0, WAITS_SHOWN).map((time) => Math.max(0, Math.floor((time - now) / 60)));
-  const parts = minutes.map((minute, index) => (index === 0 && minute === 0 ? "now" : String(minute)));
-  return { text: parts.join(" · "), showMinuteUnit: parts.at(-1) !== "now" };
+// A departure sooner than the walk to its stop is marked missed rather than hidden.
+export function formatWaits(times, now, walkSeconds = 0) {
+  const parts = times.slice(0, WAITS_SHOWN).map((time, index) => {
+    const minutes = Math.max(0, Math.floor((time - now) / 60));
+    return { text: index === 0 && minutes === 0 ? "now" : String(minutes), missed: time < now + walkSeconds };
+  });
+  return { parts, showMinuteUnit: parts.at(-1).text !== "now" };
 }
+
+export const formatClock = (epochSeconds) => clock.format(new Date(epochSeconds * 1000));
+
+export const formatMinutes = (seconds) => `${Math.max(0, Math.round(seconds / 60))} min`;
 
 export const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
