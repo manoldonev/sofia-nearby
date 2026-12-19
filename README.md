@@ -12,7 +12,8 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
 - `relay/` is a Cloudflare Worker that serves the live feed gzipped and cut to the trips passing
   near the phone and its destination, a few KB instead of the official ~0.5 MB file. The app
   sends positions rounded to 0.01° and falls back to the official feed when the relay fails.
-  Deploy it with `npx wrangler deploy` from `relay/`.
+  Deploy it with `relay/deploy.sh`, which takes a narrow API token from the macOS Keychain
+  (service `sofia-nearby-cloudflare`) and runs a pinned Wrangler.
 - `js/gtfs-realtime.js` decodes the GTFS-realtime TripUpdates feed (protobuf).
 - `js/model.js` holds the pure logic: nearby stops, departures per stop, and each stop's
   direction (the next stop with a different name).

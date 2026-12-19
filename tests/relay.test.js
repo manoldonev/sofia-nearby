@@ -22,3 +22,14 @@ test("accepts only points near Sofia", () => {
   assert.equal(parsePoint("42.70"), null);
   assert.equal(parsePoint(null), null);
 });
+
+test("the app accepts only a relay answer of the expected shape and size", async () => {
+  const { isRelayFeed } = await import("../js/model.js");
+  const good = { timestamp: 1797700000, trips: [trip("A1", "A0001", "A0002")] };
+  assert.equal(isRelayFeed(good), true);
+  assert.equal(isRelayFeed({ ...good, timestamp: "now" }), false);
+  assert.equal(isRelayFeed({ timestamp: 1, trips: [{ routeId: "<img src=x>".repeat(5), stopTimes: [] }] }), false);
+  assert.equal(isRelayFeed({ timestamp: 1, trips: [{ routeId: "A1", stopTimes: [{ stopId: "A1", time: "soon" }] }] }), false);
+  assert.equal(isRelayFeed({ timestamp: 1, trips: Array.from({ length: 3001 }, () => trip("A1", "A0001")) }), false);
+  assert.equal(isRelayFeed(null), false);
+});

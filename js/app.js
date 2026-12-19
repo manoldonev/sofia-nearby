@@ -2,7 +2,7 @@ import { describeLocationError, describeStatus, LocationErrorCode } from "./form
 import { distanceMeters, moveBy, offsetMeters } from "./geo.js";
 import { parseTripUpdates } from "./gtfs-realtime.js";
 import { indexMetro } from "./metro.js";
-import { feedIsStale, indexNetwork, stopBoard, withStopCodes } from "./model.js";
+import { feedIsStale, indexNetwork, isRelayFeed, stopBoard, withStopCodes } from "./model.js";
 import { createPicker } from "./picker.js";
 import { buildPlaceIndex, cleanLabel, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
 import { frameHalfExtentMeters, sketchFrame } from "./layout.js";
@@ -221,7 +221,11 @@ function feedArea() {
 async function fetchFromRelay(area) {
   const query = new URLSearchParams({ near: area.near, ...(area.to && { to: area.to }) });
   const response = await fetchOk(`${RELAY_URL}/v1/trips?${query}`, { cache: "no-store", signal: AbortSignal.timeout(FEED_TIMEOUT_MS / 2) });
-  return { ...(await response.json()), area };
+  const body = await response.json();
+  // Anything but the expected shape, as from a broken or hijacked relay, falls back to the
+  // official feed.
+  if (!isRelayFeed(body)) throw new Error("relay answer malformed");
+  return { timestamp: body.timestamp, trips: body.trips, area };
 }
 
 async function fetchWholeFeed() {

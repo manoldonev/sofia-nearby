@@ -123,3 +123,16 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
   }
   return { cards, quiet, widened };
 }
+
+// The relay's answer, checked before use: anything else falls back to the official feed.
+const RELAY_MAX_TRIPS = 3000;
+const RELAY_MAX_STOPS_PER_TRIP = 200;
+const isShortText = (value) => typeof value === "string" && value.length > 0 && value.length <= 24;
+
+export function isRelayFeed(body) {
+  return Number.isFinite(body?.timestamp)
+    && Array.isArray(body.trips) && body.trips.length <= RELAY_MAX_TRIPS
+    && body.trips.every((trip) => isShortText(trip?.routeId)
+      && Array.isArray(trip.stopTimes) && trip.stopTimes.length <= RELAY_MAX_STOPS_PER_TRIP
+      && trip.stopTimes.every((call) => isShortText(call?.stopId) && Number.isFinite(call.time)));
+}
