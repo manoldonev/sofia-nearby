@@ -31,8 +31,10 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
   };
   const focusBar = () => bar.querySelector(".where-to")?.focus();
   // Saving or removing rebuilt the bar while the dialog was open, so its opener is gone.
+  // The close event is queued, so it runs after a pick has already moved focus to the trips.
   dialog.addEventListener("close", () => {
-    if (!bar.contains(document.activeElement)) focusBar();
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected || dialog.contains(active)) focusBar();
   });
 
   bar.addEventListener("click", (event) => {

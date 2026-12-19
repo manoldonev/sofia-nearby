@@ -113,7 +113,6 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
   border-radius: 16px;
   padding: 12px 14px;
   margin-bottom: 12px;
-  scroll-margin-top: var(--header-height);
 }
 .stop.selected { box-shadow: 0 0 0 2px var(--accent); }
 .stop.quiet { color: var(--soft); }
