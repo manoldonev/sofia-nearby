@@ -1,4 +1,4 @@
-import { describeLocationError, describeStatus } from "./format.js";
+import { describeLocationError, describeStatus, LocationErrorCode } from "./format.js";
 import { distanceMeters, moveBy, offsetMeters } from "./geo.js";
 import { parseTripUpdates } from "./gtfs-realtime.js";
 import { indexMetro } from "./metro.js";
@@ -147,7 +147,7 @@ function showDestinations() {
     active: state.destination,
     places: state.places,
     recents: state.recents,
-    canSaveHere: Boolean(state.position),
+    canSaveHere: Boolean(state.position) && !positionIsOld(nowSeconds()),
   });
 }
 
@@ -198,9 +198,10 @@ function watchLocation() {
     ({ coords }) => {
       const first = !state.position;
       state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: nowSeconds() };
+      const wasOld = positionIsOld(nowSeconds());
       state.locationProblem = null;
       state.positionOld = false;
-      if (first) showDestinations();
+      if (first || wasOld) showDestinations();
       const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
       const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
       if (moved) render();
@@ -218,11 +219,19 @@ function feedAgeSeconds(now) {
   return state.trips ? Math.max(0, Math.round(now - (state.feedTimestamp || state.fetchedAt))) : undefined;
 }
 
+// A short gap between fixes is normal for someone standing still; only a fix this old, after a
+// return or while location fails, may be somewhere else.
+function positionIsOld(now) {
+  if (!state.position || !(state.positionOld || state.locationProblem)) return false;
+  return now - state.position.at >= POSITION_OLD_ON_RETURN_S;
+}
+
 function renderStatus(now) {
   const age = feedAgeSeconds(now);
   view.showStatus(describeStatus({
     accuracy: state.position?.accuracy,
-    positionAgeSeconds: state.position && (state.positionOld || state.locationProblem) ? Math.round(now - state.position.at) : undefined,
+    positionAgeSeconds: positionIsOld(now) ? Math.round(now - state.position.at) : undefined,
+    locationBlocked: Boolean(state.position) && state.locationProblem?.code === LocationErrorCode.PERMISSION_DENIED,
     feedError: state.feedError,
     feedAgeSeconds: age,
     stale: age !== undefined && feedIsStale(age),
@@ -289,7 +298,10 @@ const whileVisible = (update) => () => {
 // absolute times, so the board says it is updating rather than that live data is gone.
 function onReturn() {
   state.lastInteraction = nowSeconds();
-  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) state.positionOld = true;
+  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) {
+    state.positionOld = true;
+    showDestinations();
+  }
   if (state.networkError) {
     state.networkError = null;
     loadData().then(() => {

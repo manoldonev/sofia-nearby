@@ -1,7 +1,7 @@
 const WAITS_SHOWN = 3;
 const ROUGH_ACCURACY_M = 100;
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const LocationErrorCode = { PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 };
+export const LocationErrorCode = { PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 };
 
 export const titleCase = (name) =>
   name.toLowerCase()
@@ -32,11 +32,13 @@ export const formatMinutes = (seconds) => `${Math.max(0, Math.round(seconds / 60
 export const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
 // `positionAgeSeconds` is set only when the fix may no longer be where you are.
-export function describeStatus({ accuracy, positionAgeSeconds, feedError, feedAgeSeconds, stale }) {
+// `locationBlocked`: location was refused while an earlier fix is on screen.
+export function describeStatus({ accuracy, positionAgeSeconds, locationBlocked, feedError, feedAgeSeconds, stale }) {
   const rough = accuracy > ROUGH_ACCURACY_M;
-  const oldFix = positionAgeSeconds !== undefined;
+  const oldFix = positionAgeSeconds !== undefined || Boolean(locationBlocked);
   const location = accuracy === undefined ? "Locating…"
-    : oldFix ? `GPS from ${formatAgeSeconds(positionAgeSeconds)} ago, finding you…`
+    : locationBlocked ? "Location blocked, showing the last fix"
+      : positionAgeSeconds !== undefined ? `GPS from ${formatAgeSeconds(positionAgeSeconds)} ago, finding you…`
       : `GPS ${rough ? "rough, " : ""}±${Math.round(accuracy)} m`;
   const age = feedAgeSeconds === undefined ? "" : `${formatAgeSeconds(feedAgeSeconds)} old`;
   if (feedError) {
