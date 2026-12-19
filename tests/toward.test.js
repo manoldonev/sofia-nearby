@@ -78,3 +78,26 @@ test("metro trips run only on their service dates, and after midnight from yeste
   const justAfterMidnight = Date.UTC(2026, 11, 18, 22, 5) / 1000;
   assert.equal(nextMetroTrip(lateNight.patterns[0], 0, justAfterMidnight, serviceDays(justAfterMidnight)).boardTime, justAfterMidnight + 10 * 60);
 });
+
+test("a train is not boarded at the end of its line", () => {
+  const metro = indexMetro(metroData(serviceDays(NOW)[0].date));
+  const atTerminus = { lat: 42.6685, lon: 23.3225 };
+  assert.doesNotThrow(() => towardOptions({ trips: [], network, metro, position: atTerminus, radius: 500, destination: here, now: NOW }));
+});
+
+test("a metro ride can change onto a live trip near the end of the line", () => {
+  const metro = indexMetro({
+    ...metroData(serviceDays(NOW)[0].date),
+    platforms: {
+      P1: { name: "ЦЕНТЪР", latin: "Tsentar", lat: 42.6975, lon: 23.3222, entrances: [] },
+      P2: { name: "ИЗТОК", latin: "Iztok", lat: 42.6902, lon: 23.3502, entrances: [] },
+    },
+    patterns: [{ route: "M1", headsign: "ИЗТОК", stops: ["P1", "P2"], offsetVariants: [[0, 240]] }],
+  });
+  const ranked = options([trip("A3", ["0005", 30], ["0004", 40])], metro);
+  const change = ranked.find((option) => option.kind === "metro-transfer");
+  assert.ok(change, "metro then bus offered");
+  assert.equal(change.board.time, NOW + 20 * 60);
+  assert.equal(change.surface.board.code, "0005");
+  assert.equal(change.arrival, NOW + 40 * 60 + change.surface.alight.walk);
+});

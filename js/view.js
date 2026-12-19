@@ -82,20 +82,21 @@ function stopRef({ code, name }) {
 }
 
 function transitOption(option, now) {
-  const { route, headsign, board, metro } = option;
-  const title = metro
-    ? `${sentence(route.kind)} to ${titleCase(metro.board.name)}, then ${metro.route.name} to ${titleCase(metro.headsign)}`
+  const { route, headsign, board, metro, surface } = option;
+  const next = metro ?? surface;
+  const title = next
+    ? `${sentence(route.kind)} to ${titleCase(next.board.name)}, then ${next.route.name} to ${titleCase(next.headsign)}`
     : `${sentence(route.kind)} to ${titleCase(headsign)}`;
-  const leaves = `${option.kind === "metro" ? "scheduled " : ""}in ${formatMinutes(board.time - now)}`;
+  const leaves = `${option.kind.startsWith("metro") ? "scheduled " : ""}in ${formatMinutes(board.time - now)}`;
   return html("button", { type: "button", class: classes("option", option.hurry && "hurry"), "data-code": board.code ?? undefined, "data-scroll": board.code ? "" : undefined },
-    html("span", { class: "option-badges" }, routeBadge(route), metro && routeBadge(metro.route)),
+    html("span", { class: "option-badges" }, routeBadge(route), next && routeBadge(next.route)),
     html("span", { class: "option-body" },
       html("span", { class: "option-title" }, title),
       html("span", { class: "option-detail" },
         stopRef(board), ` · ${formatMinutes(board.walk)} walk`, board.toward && ` · toward ${titleCase(board.toward)}`),
       html("span", { class: "option-detail" },
         option.hurry && html("strong", { class: "leave-now" }, "Leave now · "),
-        `leaves ${leaves}`, metro && ` · change ${formatClock(metro.board.time)}`, ` · arrive ~${formatClock(option.arrival)}`)),
+        `leaves ${leaves}`, next && ` · change ${formatClock(next.board.time)}`, ` · arrive ~${formatClock(option.arrival)}`)),
     html("span", { class: "option-total" }, formatMinutes(option.arrival - now)));
 }
 
@@ -116,7 +117,7 @@ function optionList({ options, destination, liveMissing, now }) {
     options.length === 0
       ? html("p", { class: "note" }, "No direct trip from the stops in range. Try a wider radius.")
       : options.map((option) => (option.kind === "walk" ? walkOption(option, now) : transitOption(option, now))),
-    html("p", { class: "note fine-print" }, "Direct trips, plus one change onto the metro. Arrival times are estimates; metro times come from the timetable."));
+    html("p", { class: "note fine-print" }, "Direct trips, plus one change to or from the metro. Arrival times are estimates; metro times come from the timetable."));
 }
 
 function badgeRect(className, x, y, padding) {
