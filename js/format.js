@@ -29,7 +29,7 @@ export const formatClock = (epochSeconds) => clock.format(new Date(epochSeconds 
 
 export const formatMinutes = (seconds) => `${Math.max(0, Math.round(seconds / 60))} min`;
 
-export const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
+const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
 // `positionAgeSeconds` is set only when the fix may no longer be where you are.
 // `locationBlocked`: location was refused while an earlier fix is on screen.

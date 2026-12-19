@@ -1,11 +1,12 @@
 import { describeLocationError, describeStatus, LocationErrorCode } from "./format.js";
-import { distanceMeters, moveBy, offsetMeters } from "./geo.js";
+import { moveBy, offsetMeters } from "./geo.js";
 import { parseTripUpdates } from "./gtfs-realtime.js";
 import { indexMetro } from "./metro.js";
 import { feedIsStale, indexNetwork, isRelayFeed, stopBoard, withStopCodes } from "./model.js";
 import { createPicker } from "./picker.js";
 import { buildPlaceIndex, cleanLabel, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
 import { frameHalfExtentMeters, sketchFrame } from "./layout.js";
+import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, positionIsOld, RADII, reaskAfterFetch, roundPoint, samePickerProps, slotPlace, storedFix } from "./session.js";
 import { createStreetLoader, mapFrom, tilesAround } from "./streets.js";
 import { towardOptions, warmTransferHubs } from "./toward.js";
 import { createView } from "./view.js";
@@ -14,34 +15,17 @@ const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
 // Compressed and cut to the trips near you and your destination; the official feed above is
 // the fallback. Positions are sent rounded to 0.01° (about 1 km).
 const RELAY_URL = "https://sofia-nearby-feed.manol-donev.workers.dev";
-// The relay's area reaches 1.6 km; moving this far from where it was asked fetches again.
-const RELAY_REASK_M = 500;
 const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };
-const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
 // The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
 const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations", LAST_FIX: "sofia-nearby:lastFix" };
-// A fix this recent is drawn at once on launch, marked as old, while GPS settles.
-const LAST_FIX_MAX_AGE_S = 15 * 60;
-const SLOTS = ["Home", "Work"];
-// Standing near one slot suggests the other as the destination.
-const SLOT_NEAR_M = 400;
 const MAX_PLACES = 6;
 const MAX_RECENTS = 3;
 const FEED_REFRESH_MS = 30_000;
 const FEED_TIMEOUT_MS = 15_000;
 const CLOCK_TICK_MS = 10_000;
 const HORIZON_S = 3600;
-// A smaller move than this, or than half the GPS accuracy, is jitter and leaves the board alone.
-const BOARD_MOVE_THRESHOLD_M = 25;
 const FEED_MIN_AGE_ON_RETURN_S = 20;
-// Location is paused while the page is hidden: an older fix may be somewhere else by now.
-const POSITION_OLD_ON_RETURN_S = 60;
-// The feed is one uncompressed file for the whole city (about 0.5 MB). With the screen left on
-// and untouched, polling stops; a touch or a return fetches again at once.
-const IDLE_AFTER_S = 120;
-// Data Saver on: polling stops sooner.
-const IDLE_AFTER_SAVE_DATA_S = 45;
 
 // Storage throws when the browser blocks it; settings then last only for this visit.
 function readStored(key, fallback) {
@@ -70,14 +54,6 @@ function writeStored(key, value) {
 const storedRadius = readStored(StorageKey.RADIUS, DEFAULT_RADIUS);
 const storedPlaces = readStoredPlaces(StorageKey.PLACES);
 
-function readLastFix() {
-  const fix = readStored(StorageKey.LAST_FIX, null);
-  if (!isPlace({ label: "", ...fix }) || !Number.isFinite(fix.accuracy) || !Number.isFinite(fix.at)) return null;
-  return Date.now() / 1000 - fix.at < LAST_FIX_MAX_AGE_S ? { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, at: fix.at } : null;
-}
-
-const slotPlace = (places, slot) => places.find((place) => place.label.toLowerCase() === slot.toLowerCase());
-
 // `#to=home` and `#to=work` (the app shortcuts) name a saved slot.
 function destinationFromLink(hash, places) {
   const slot = /^#to=(home|work)$/i.exec(hash);
@@ -86,7 +62,7 @@ function destinationFromLink(hash, places) {
   return place && { label: place.label, lat: place.lat, lon: place.lon };
 }
 
-const lastFix = readLastFix();
+const lastFix = storedFix(readStored(StorageKey.LAST_FIX, null), Date.now() / 1000);
 
 const state = {
   network: null,
@@ -96,7 +72,6 @@ const state = {
   position: lastFix,
   // A fix carried over from the last visit is old until GPS answers.
   positionOld: Boolean(lastFix),
-  boardPosition: null,
   locationProblem: null,
   trips: null,
   feedTimestamp: 0,
@@ -106,7 +81,6 @@ const state = {
   fetching: false,
   lastInteraction: Date.now() / 1000,
   fetchStartedAt: 0,
-  shownPositionOld: false,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
   destination: destinationFromLink(location.hash, storedPlaces),
@@ -172,29 +146,19 @@ function setDestination(destination) {
     writeStored(StorageKey.RECENTS, state.recents);
   }
   history.replaceState(null, "", destination ? destinationLink(destination) : location.pathname + location.search);
-  showDestinations();
   refreshFeedIfAreaChanged();
   render();
   if (destination && !view.focusOptions()) picker.focusBar();
 }
 
-function suggestedSlot() {
-  if (state.destination || !state.position || state.positionOld) return null;
-  const [home, work] = SLOTS.map((slot) => slotPlace(state.places, slot));
-  if (!home || !work) return null;
-  if (distanceMeters(state.position, home) <= SLOT_NEAR_M) return work.label;
-  if (distanceMeters(state.position, work) <= SLOT_NEAR_M) return home.label;
-  return null;
-}
-
+// Called on every status update; the chips are rebuilt only when what they show changes, so
+// keyboard focus in the bar survives the clock ticks.
+let shownPicker = null;
 function showDestinations() {
-  picker.showDestinations({
-    active: state.destination,
-    places: state.places,
-    recents: state.recents,
-    canSaveHere: Boolean(state.position) && !positionIsOld(nowSeconds()),
-    suggested: suggestedSlot(),
-  });
+  const props = pickerProps(state, nowSeconds());
+  if (samePickerProps(props, shownPicker)) return;
+  shownPicker = props;
+  picker.showDestinations(props);
 }
 
 async function fetchOk(url, options) {
@@ -211,8 +175,6 @@ function announceFeedChange(hadError) {
   view.announce(state.feedError ? "Live data failed. Arrival times may be out of date." : "Live data is back.");
 }
 
-const roundPoint = ({ lat, lon }) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
-
 function feedArea() {
   if (!RELAY_URL || !state.position) return null;
   return { near: roundPoint(state.position), to: state.destination ? roundPoint(state.destination) : "", position: state.position };
@@ -224,7 +186,7 @@ async function fetchFromRelay(area) {
   const body = await response.json();
   // Anything but the expected shape, as from a broken or hijacked relay, falls back to the
   // official feed.
-  if (!isRelayFeed(body)) throw new Error("relay answer malformed");
+  if (!isRelayFeed(body, nowSeconds())) throw new Error("relay answer malformed");
   return { timestamp: body.timestamp, trips: body.trips, area };
 }
 
@@ -233,15 +195,8 @@ async function fetchWholeFeed() {
   return parseTripUpdates(new Uint8Array(await response.arrayBuffer()));
 }
 
-// A relay answer covers one area and one destination; leaving either asks again.
-function feedNeedsNewArea() {
-  if (!state.feedFor || !state.position) return false;
-  const destination = state.destination ? roundPoint(state.destination) : "";
-  return destination !== state.feedFor.to || distanceMeters(state.feedFor.position, state.position) > RELAY_REASK_M;
-}
-
 function refreshFeedIfAreaChanged() {
-  if (feedNeedsNewArea()) refreshFeed();
+  if (needsNewArea(state)) refreshFeed();
 }
 
 async function refreshFeed() {
@@ -256,7 +211,7 @@ async function refreshFeed() {
     const area = feedArea();
     const feed = (area && await fetchFromRelay(area).catch(() => null)) ?? await fetchWholeFeed();
     state.feedFor = feed.area ?? null;
-    state.trips = withStopCodes(feed.trips);
+    state.trips = withStopCodes(feed.trips, nowSeconds());
     state.feedTimestamp = feed.timestamp;
     state.fetchedAt = nowSeconds();
     state.feedError = null;
@@ -269,7 +224,7 @@ async function refreshFeed() {
   announceFeedChange(hadError);
   render();
   // A move or a new destination during the download asked for nothing; ask now.
-  refreshFeedIfAreaChanged();
+  if (reaskAfterFetch(state)) refreshFeed();
 }
 
 function watchLocation() {
@@ -278,23 +233,16 @@ function watchLocation() {
     render();
     return;
   }
-  // A live fix is taken as now; only the quick fix, which may come from the system's cache,
-  // is dated by its own timestamp.
   const onFix = ({ coords, timestamp }, cached = false) => {
     const first = !state.position;
-    const wasOld = state.positionOld;
-    const at = cached ? Math.min(nowSeconds(), timestamp / 1000) : nowSeconds();
+    const at = fixTime(timestamp, cached, nowSeconds());
     state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at };
     state.locationProblem = null;
-    state.positionOld = nowSeconds() - at >= POSITION_OLD_ON_RETURN_S;
+    state.positionOld = isOldAt(at, nowSeconds());
     writeStored(StorageKey.LAST_FIX, state.position);
-    if (first || wasOld) showDestinations();
-    const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
-    const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
     if (first && RELAY_URL && !state.trips) refreshFeed();
     else refreshFeedIfAreaChanged();
-    if (moved) render();
-    else renderStatus(nowSeconds());
+    render();
   };
   // A quick network-based fix answers in a second or two while the precise one settles.
   navigator.geolocation.getCurrentPosition(
@@ -316,25 +264,13 @@ function feedAgeSeconds(now) {
   return state.trips ? Math.max(0, Math.round(now - (state.feedTimestamp || state.fetchedAt))) : undefined;
 }
 
-// A short gap between fixes is normal for someone standing still; only a fix this old, after a
-// return or while location fails, may be somewhere else.
-function positionIsOld(now) {
-  if (!state.position || !(state.positionOld || state.locationProblem)) return false;
-  return now - state.position.at >= POSITION_OLD_ON_RETURN_S;
-}
-
 function renderStatus(now) {
-  // A fix turns old by the clock, a return or an error, and fresh by a new fix; "Save where I
-  // am" follows it through every path from here.
-  const old = positionIsOld(now);
-  if (old !== state.shownPositionOld) {
-    state.shownPositionOld = old;
-    showDestinations();
-  }
+  showDestinations();
+  const old = positionIsOld(state, now);
   const age = feedAgeSeconds(now);
   view.showStatus(describeStatus({
     accuracy: state.position?.accuracy,
-    positionAgeSeconds: positionIsOld(now) ? Math.round(now - state.position.at) : undefined,
+    positionAgeSeconds: old ? Math.round(now - state.position.at) : undefined,
     locationBlocked: Boolean(state.position) && state.locationProblem?.code === LocationErrorCode.PERMISSION_DENIED,
     feedError: state.feedError,
     feedAgeSeconds: age,
@@ -393,7 +329,6 @@ function render() {
     liveMissing: !usable && !state.fetching && Boolean(state.trips || state.feedError),
     canWiden: usable && state.radius < Math.max(...RADII),
   });
-  state.boardPosition = state.position;
 }
 
 const whileVisible = (update) => () => {
@@ -404,7 +339,7 @@ const whileVisible = (update) => () => {
 // absolute times, so the board says it is updating rather than that live data is gone.
 function onReturn() {
   state.lastInteraction = nowSeconds();
-  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) state.positionOld = true;
+  if (state.position && isOldAt(state.position.at, nowSeconds())) state.positionOld = true;
   if (state.networkError) {
     state.networkError = null;
     loadData().then(() => {
@@ -416,7 +351,7 @@ function onReturn() {
   render();
 }
 
-const feedPaused = (now) => now - state.lastInteraction > (navigator.connection?.saveData ? IDLE_AFTER_SAVE_DATA_S : IDLE_AFTER_S);
+const feedPaused = (now) => isIdle(state.lastInteraction, now, navigator.connection?.saveData);
 
 function pollFeed() {
   const now = nowSeconds();
@@ -473,7 +408,6 @@ async function start() {
   refreshFeed();
   scheduleUpdates();
   await loadData();
-  showDestinations();
   render();
   loadExtras();
 }

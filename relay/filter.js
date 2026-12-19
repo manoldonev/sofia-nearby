@@ -1,8 +1,9 @@
 import { distanceMeters } from "../js/geo.js";
 import { stopCode } from "../js/model.js";
 
-// Covers the app's widest walk to a stop (800 m) plus the error of a position rounded to 0.01°.
-export const AREA_RADIUS_M = 1600;
+// Covers the app's widest walk to a stop, the distance it moves before asking again and the
+// error of a position rounded to 0.01°; tests/session.test.js holds the sum.
+export const AREA_RADIUS_M = 2000;
 
 // "42.70,23.32" -> { lat, lon }, or null when it is not a point near Sofia.
 export function parsePoint(text) {

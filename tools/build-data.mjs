@@ -4,6 +4,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { stopCode } from "../js/model.js";
 
 const SURFACE_STOP_PREFIX = /^(A|TB|TM)/;
 const SURFACE_ROUTE_KINDS = { 0: "Tram", 3: "Bus", 11: "Trolley" };
@@ -44,6 +45,8 @@ function buildNetwork(tables, latin, asOf) {
   const seen = new Set();
   for (const stop of tables.stops) {
     if (stop.location_type !== LocationType.STOP || !SURFACE_STOP_PREFIX.test(stop.stop_id) || seen.has(stop.stop_code)) continue;
+    // The live feed names platforms by stop_id; the app and the relay match them to stops this way.
+    if (stopCode(stop.stop_id) !== stop.stop_code) throw new Error(`stop_id ${stop.stop_id} does not end in stop_code ${stop.stop_code}`);
     seen.add(stop.stop_code);
     stops.push({ code: stop.stop_code, name: stop.stop_name, latin: latin.get(stop.stop_name) ?? "", lat: coordinate(stop.stop_lat), lon: coordinate(stop.stop_lon) });
   }
@@ -131,3 +134,5 @@ const metro = buildMetro(tables, latin, asOf);
 writeFileSync("data/network.json", JSON.stringify(network) + "\n");
 writeFileSync("data/metro.json", JSON.stringify(metro) + "\n");
 console.log(`network: ${network.stops.length} stops, ${Object.keys(network.routes).length} routes; metro: ${Object.keys(metro.platforms).length} platforms, ${metro.patterns.length} patterns, ${metro.trips.length} trips, ${metro.dateSets.length} date sets`);
+// The relay bundles network.json when it is deployed.
+console.log("Run npm test, then relay/deploy.sh, so the relay matches the new stops.");

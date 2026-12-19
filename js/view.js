@@ -160,7 +160,7 @@ function rankedOptions([best, runnerUp, ...rest], now) {
     runnerUp && html("p", { class: "note miss-cost" }, missCost > 0 ? `Next best arrives ${missCost} min later:` : "Next best arrives about the same time:"),
     runnerUp && optionRow(runnerUp, now, false),
     rest.length > 0 && html("details", { class: "more-options", open: moreOptionsOpen ? "" : undefined },
-      html("summary", {}, `Other ways (${rest.length})`),
+      html("summary", { "data-option": "more" }, `Other ways (${rest.length})`),
       rest.map((option) => optionRow(option, now, false))),
   ];
 }
@@ -285,8 +285,6 @@ function parkLayer(areas, project) {
   });
 }
 
-// Streets are drawn twice, a wide ink stroke under a narrower paper stroke, so each reads as
-// a pair of kerbs and crossings open up like a hand-drawn junction.
 // Drops features that cannot reach the frame, so the browser draws only what shows.
 function crossesFrame(points) {
   const xs = points.map((p) => p[0]);
@@ -305,6 +303,8 @@ function mapLayer({ streets, areas: allAreas }, position, toFrame) {
     svg("g", { filter: "url(#wobble)" },
       parkLayer(areas, project).map((park) => park[0]),
       minor.map(({ points }) => svg("polyline", { class: "street minor", points: pointList(points) })),
+      // Streets are drawn twice, a wide ink stroke under a narrower paper stroke, so each reads
+      // as a pair of kerbs and crossings open up like a hand-drawn junction.
       major.map(({ kind, points }) => svg("polyline", { class: `street kerb kind-${kind}`, points: pointList(points) })),
       major.map(({ kind, points }) => svg("polyline", { class: `street road kind-${kind}`, points: pointList(points) }))),
     parkLayer(areas, project).map((park) => park[1]),

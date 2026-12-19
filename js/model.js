@@ -6,6 +6,8 @@ const ARRIVAL_GRACE_S = 30;
 const STALE_FEED_S = 300;
 const FALLBACK_STOP_COUNT = 3;
 const UNKNOWN_ROUTE = { color: "666666", textColor: "FFFFFF", kind: "" };
+// A time further than this from now is broken data and is treated as unknown.
+const PLAUSIBLE_S = 24 * 3600;
 
 export const stopCode = (stopId) => stopId.replace(STOP_ID_PREFIX, "");
 
@@ -15,10 +17,12 @@ export function indexNetwork({ asOf, stops, routes }) {
   return { asOf, stops, routes, stopNames: new Map(stops.map((stop) => [stop.code, stop.name])) };
 }
 
-export function withStopCodes(trips) {
+const plausible = (time, now) => Math.abs(time - now) <= PLAUSIBLE_S;
+
+export function withStopCodes(trips, now) {
   return trips.map(({ routeId, stopTimes }) => ({
     routeId,
-    stops: stopTimes.map(({ stopId, time }) => ({ code: stopCode(stopId), time })),
+    stops: stopTimes.map(({ stopId, time }) => ({ code: stopCode(stopId), time: plausible(time, now) ? time : 0 })),
   }));
 }
 
@@ -98,9 +102,9 @@ export function nextOtherName(stops, index, stopNames) {
   return undefined;
 }
 
-// `trips` is null until a usable feed exists; until then no stop counts as quiet.
 export const resolveRoute = (routes, routeId) => ({ name: routeId, ...UNKNOWN_ROUTE, ...routes[routeId] });
 
+// `trips` is null until a usable feed exists; until then no stop counts as quiet.
 export function stopBoard({ network, trips, position, radius, now, horizon }) {
   const { stops, widened } = nearbyStops(network.stops, position, radius);
   const codes = stops.map((stop) => stop.code);
@@ -127,12 +131,13 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
 // The relay's answer, checked before use: anything else falls back to the official feed.
 const RELAY_MAX_TRIPS = 3000;
 const RELAY_MAX_STOPS_PER_TRIP = 200;
-const isShortText = (value) => typeof value === "string" && value.length > 0 && value.length <= 24;
+const isShortText = (value) => typeof value === "string" && value.length <= 24;
 
-export function isRelayFeed(body) {
-  return Number.isFinite(body?.timestamp)
+// The official feed leaves `routeId` empty on a trip without one; a stop always has an id.
+export function isRelayFeed(body, now) {
+  return Number.isFinite(body?.timestamp) && plausible(body.timestamp, now)
     && Array.isArray(body.trips) && body.trips.length <= RELAY_MAX_TRIPS
     && body.trips.every((trip) => isShortText(trip?.routeId)
       && Array.isArray(trip.stopTimes) && trip.stopTimes.length <= RELAY_MAX_STOPS_PER_TRIP
-      && trip.stopTimes.every((call) => isShortText(call?.stopId) && Number.isFinite(call.time)));
+      && trip.stopTimes.every((call) => isShortText(call?.stopId) && call.stopId.length > 0 && Number.isFinite(call.time)));
 }

@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// The app loads the tiles that overlap its sketch, so the tiling is the app's own.
+import { COORDINATE_SCALE, TILE_DEGREES } from "../js/streets.js";
 
 const PLACE_FILTERS = [
   "nwr/place=suburb,quarter,neighbourhood,village,locality,square",
@@ -31,9 +33,6 @@ const SAME_PLACE_M = 300;
 const SIMPLIFY_TOLERANCE_M = 6;
 const AREA_SIMPLIFY_TOLERANCE_M = 12;
 const AREA_FILTER = "a/leisure=park,garden";
-// Tile size in degrees; the app loads the tiles that overlap its radar.
-const TILE_DEGREES = 0.01;
-const COORDINATE_SCALE = 1e5;
 
 function osmiumGeoJson(input, filters, workDir, name) {
   const filtered = join(workDir, `${name}.osm.pbf`);

@@ -7,19 +7,21 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
 ## How it works
 
 - `js/app.js` owns the state: it watches the GPS position, polls the live feed every 30 s while
-  the page is visible and in use (polling stops after two minutes without a touch), and
-  re-renders.
+  the page is visible and in use (polling stops after two minutes without a touch, 45 s with
+  Data Saver), and re-renders. The rules it follows (when a fix is too old, what the
+  destination bar offers, when to ask the relay again, when to pause) live in `js/session.js`.
 - `relay/` is a Cloudflare Worker that serves the live feed gzipped and cut to the trips passing
   near the phone and its destination, a few KB instead of the official ~0.5 MB file. The app
   sends positions rounded to 0.01° and falls back to the official feed when the relay fails.
   Deploy it with `relay/deploy.sh`, which takes a narrow API token from the macOS Keychain
-  (service `sofia-nearby-cloudflare`) and runs a pinned Wrangler.
+  (service `sofia-nearby-cloudflare`), runs the tests and then a pinned Wrangler. The relay's
+  address is in `RELAY_URL` (`js/app.js`) and in the page's CSP (`index.html`); change both.
 - `js/gtfs-realtime.js` decodes the GTFS-realtime TripUpdates feed (protobuf).
 - `js/model.js` holds the pure logic: nearby stops, departures per stop, and each stop's
   direction (the next stop with a different name).
 - `js/toward.js` ranks the ways to a destination: live direct bus, tram and trolley trips you can
-  still catch on foot, scheduled metro trips (`js/metro.js`), a live ride with one change onto the
-  metro, and walking. It is not a general route planner.
+  still catch on foot, scheduled metro trips (`js/metro.js`), a live ride with one change to or
+  from the metro, and walking. It is not a general route planner.
 - `js/places.js` matches a typed place in Latin or Cyrillic against OpenStreetMap places, metro
   stations and stops; `js/picker.js` is the destination bar and search dialog. A destination is
   kept in the URL (`#to=lat,lon,label`), so it can be bookmarked. Places saved as Home and Work
@@ -37,6 +39,9 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
 - Places and streets, © OpenStreetMap contributors, ODbL. `data/places.json` and
   `data/streets/` come from Geofabrik's Bulgaria extract, cut to Sofia with osmium-tool, by
   `node tools/build-osm.mjs <sofia.osm.pbf>` (the script's header has the commands).
+
+To refresh the data: run both builders, then `npm test` (it fails a month before the metro
+timetable runs out), then `relay/deploy.sh`, since the relay bundles `data/network.json`.
 
 ## Develop
 

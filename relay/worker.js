@@ -7,18 +7,44 @@ import { parsePoint, tripsNear } from "./filter.js";
 const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
 // The official feed is fetched at most this often per worker instance, whoever asks.
 const UPSTREAM_MAX_AGE_MS = 15_000;
+// After a failure the official feed is left alone this long, so a burst of requests during its
+// outage does not become a burst against it.
+const UPSTREAM_RETRY_AFTER_MS = 30_000;
+const UPSTREAM_TIMEOUT_MS = 5_000;
+// The feed is about 0.5 MB; a body far past that is not the feed.
+const UPSTREAM_MAX_BYTES = 5_000_000;
 const CORS = { "access-control-allow-origin": "*" };
 
 let latest = null;
 let pending = null;
+let failedAt = -Infinity;
 
+async function download() {
+  const response = await fetch(FEED_URL, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`upstream HTTP ${response.status}`);
+  if (Number(response.headers.get("content-length")) > UPSTREAM_MAX_BYTES) throw new Error("upstream too large");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > UPSTREAM_MAX_BYTES) throw new Error("upstream too large");
+  return parseTripUpdates(new Uint8Array(bytes));
+}
+
+// The last good feed is served while the official one fails; the app judges its age by its
+// timestamp.
 async function feed() {
-  if (latest && Date.now() - latest.at < UPSTREAM_MAX_AGE_MS) return latest.feed;
-  pending ??= fetch(FEED_URL)
-    .then(async (response) => {
-      if (!response.ok) throw new Error(`upstream HTTP ${response.status}`);
-      latest = { at: Date.now(), feed: parseTripUpdates(new Uint8Array(await response.arrayBuffer())) };
-      return latest.feed;
+  const now = Date.now();
+  if (latest && now - latest.at < UPSTREAM_MAX_AGE_MS) return latest.feed;
+  if (now - failedAt < UPSTREAM_RETRY_AFTER_MS) {
+    if (latest) return latest.feed;
+    throw new Error("upstream unavailable");
+  }
+  pending ??= download()
+    .then((parsed) => {
+      latest = { at: Date.now(), feed: parsed };
+      return parsed;
+    }, (error) => {
+      failedAt = Date.now();
+      if (latest) return latest.feed;
+      throw error;
     })
     .finally(() => { pending = null; });
   return pending;
@@ -43,8 +69,8 @@ export default {
     try {
       const { timestamp, trips } = await feed();
       return json(200, { timestamp, trips: tripsNear(trips, network.stops, to ? [near, to] : [near]) }, request);
-    } catch (error) {
-      return json(502, { error: String(error.message ?? error) }, request);
+    } catch {
+      return json(502, { error: "live data unavailable" }, request);
     }
   },
 };

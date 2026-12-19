@@ -36,7 +36,7 @@ test("compass points round to the nearest of eight", () => {
 
 test("platform ids of every mode map to the shared stop code", () => {
   assert.deepEqual(["A1308", "TB1308", "TM1308", "1308"].map(stopCode), ["1308", "1308", "1308", "1308"]);
-  assert.deepEqual(withStopCodes([{ routeId: "TM18", stopTimes: [{ stopId: "TM1308", time: 5 }] }]), [trip("TM18", ["1308", 5])]);
+  assert.deepEqual(withStopCodes([{ routeId: "TM18", stopTimes: [{ stopId: "TM1308", time: 5 }] }], 0), [trip("TM18", ["1308", 5])]);
 });
 
 test("nearby stops are sorted by distance and limited to the radius", () => {

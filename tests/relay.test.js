@@ -23,13 +23,24 @@ test("accepts only points near Sofia", () => {
   assert.equal(parsePoint(null), null);
 });
 
-test("the app accepts only a relay answer of the expected shape and size", async () => {
+test("the app accepts only a relay answer of the expected shape, size and time", async () => {
   const { isRelayFeed } = await import("../js/model.js");
-  const good = { timestamp: 1797700000, trips: [trip("A1", "A0001", "A0002")] };
-  assert.equal(isRelayFeed(good), true);
-  assert.equal(isRelayFeed({ ...good, timestamp: "now" }), false);
-  assert.equal(isRelayFeed({ timestamp: 1, trips: [{ routeId: "<img src=x>".repeat(5), stopTimes: [] }] }), false);
-  assert.equal(isRelayFeed({ timestamp: 1, trips: [{ routeId: "A1", stopTimes: [{ stopId: "A1", time: "soon" }] }] }), false);
-  assert.equal(isRelayFeed({ timestamp: 1, trips: Array.from({ length: 3001 }, () => trip("A1", "A0001")) }), false);
-  assert.equal(isRelayFeed(null), false);
+  const now = 1797700000;
+  const good = { timestamp: now - 20, trips: [trip("A1", "A0001", "A0002")] };
+  assert.equal(isRelayFeed(good, now), true);
+  assert.equal(isRelayFeed({ ...good, trips: [trip("", "A0001")] }, now), true);
+  assert.equal(isRelayFeed({ ...good, timestamp: "now" }, now), false);
+  assert.equal(isRelayFeed({ ...good, timestamp: now + 3 * 24 * 3600 }, now), false);
+  assert.equal(isRelayFeed({ ...good, trips: [{ routeId: "<img src=x>".repeat(5), stopTimes: [] }] }, now), false);
+  assert.equal(isRelayFeed({ ...good, trips: [{ routeId: "A1", stopTimes: [{ stopId: "", time: now }] }] }, now), false);
+  assert.equal(isRelayFeed({ ...good, trips: [{ routeId: "A1", stopTimes: [{ stopId: "A1", time: "soon" }] }] }, now), false);
+  assert.equal(isRelayFeed({ ...good, trips: Array.from({ length: 3001 }, () => trip("A1", "A0001")) }, now), false);
+  assert.equal(isRelayFeed(null, now), false);
+});
+
+test("a broken time in the feed is treated as unknown instead of reaching the board", async () => {
+  const { withStopCodes } = await import("../js/model.js");
+  const now = 1797700000;
+  const [{ stops }] = withStopCodes([{ routeId: "A1", stopTimes: [{ stopId: "A1", time: -1e300 }, { stopId: "A2", time: 2 ** 64 }, { stopId: "A3", time: now + 60 }] }], now);
+  assert.deepEqual(stops.map((stop) => stop.time), [0, 0, now + 60]);
 });

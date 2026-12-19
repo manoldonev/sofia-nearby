@@ -1,7 +1,7 @@
 // Map tiles for the sketch: data/streets/<x>_<y>.json, streets and parks, built by tools/build-osm.mjs.
 
-const TILE_DEGREES = 0.01;
-const COORDINATE_SCALE = 1e5;
+export const TILE_DEGREES = 0.01;
+export const COORDINATE_SCALE = 1e5;
 const METERS_PER_DEGREE_LAT = 110_540;
 const METERS_PER_DEGREE_LON_AT_EQUATOR = 111_320;
 
