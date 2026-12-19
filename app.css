@@ -244,7 +244,9 @@ dialog input {
 .place-list .place-name { flex: 1; min-width: 0; }
 .place-list .place-where { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .place-list .remove { border-radius: 12px; }
-.save-here { display: flex; gap: 8px; margin-top: 8px; }
+.save-here { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.save-here input { flex: 1 1 100%; }
+.chip.suggested { border-color: var(--accent); color: var(--accent); font-weight: 650; }
 .save-here button { flex: none; border-radius: 12px; }
 
 .sr-only {
@@ -271,3 +273,10 @@ html { scroll-padding-top: var(--header-height); }
 
 /* lang="bg" is for screen readers; keep the familiar letterforms rather than the Bulgarian variants. */
 :lang(bg) { font-feature-settings: "locl" 0; }
+
+/* The best trip reads first and largest; the runner-up and the rest stay quieter. */
+.option.hero { border-top: 0; padding-top: 6px; }
+.option.hero .option-title { font-size: 18px; }
+.option.hero .option-total { font-size: 26px; }
+.miss-cost { margin: 6px 0 0; }
+.more-options summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; border-top: 1px solid var(--line); }

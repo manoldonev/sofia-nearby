@@ -15,7 +15,12 @@ const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES
 const RADII = [300, 500, 800];
 const DEFAULT_RADIUS = 500;
 // The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
-const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations" };
+const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations", LAST_FIX: "sofia-nearby:lastFix" };
+// A fix this recent is drawn at once on launch, marked as old, while GPS settles.
+const LAST_FIX_MAX_AGE_S = 15 * 60;
+const SLOTS = ["Home", "Work"];
+// Standing near one slot suggests the other as the destination.
+const SLOT_NEAR_M = 400;
 const MAX_PLACES = 6;
 const MAX_RECENTS = 3;
 const FEED_REFRESH_MS = 30_000;
@@ -56,13 +61,34 @@ function writeStored(key, value) {
 }
 
 const storedRadius = readStored(StorageKey.RADIUS, DEFAULT_RADIUS);
+const storedPlaces = readStoredPlaces(StorageKey.PLACES);
+
+function readLastFix() {
+  const fix = readStored(StorageKey.LAST_FIX, null);
+  if (!isPlace({ label: "", ...fix }) || !Number.isFinite(fix.accuracy) || !Number.isFinite(fix.at)) return null;
+  return Date.now() / 1000 - fix.at < LAST_FIX_MAX_AGE_S ? { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, at: fix.at } : null;
+}
+
+const slotPlace = (places, slot) => places.find((place) => place.label.toLowerCase() === slot.toLowerCase());
+
+// `#to=home` and `#to=work` (the app shortcuts) name a saved slot.
+function destinationFromLink(hash, places) {
+  const slot = /^#to=(home|work)$/i.exec(hash);
+  if (!slot) return parseDestinationLink(hash);
+  const place = slotPlace(places, slot[1]);
+  return place && { label: place.label, lat: place.lat, lon: place.lon };
+}
+
+const lastFix = readLastFix();
 
 const state = {
   network: null,
   networkError: null,
   metro: null,
   placeIndex: [],
-  position: null,
+  position: lastFix,
+  // A fix carried over from the last visit is old until GPS answers.
+  positionOld: Boolean(lastFix),
   boardPosition: null,
   locationProblem: null,
   trips: null,
@@ -75,8 +101,8 @@ const state = {
   shownPositionOld: false,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
-  destination: parseDestinationLink(location.hash),
-  places: readStoredPlaces(StorageKey.PLACES),
+  destination: destinationFromLink(location.hash, storedPlaces),
+  places: storedPlaces,
   recents: readStoredPlaces(StorageKey.RECENTS),
 };
 
@@ -104,7 +130,7 @@ const picker = createPicker({
   onSavePlace(label) {
     if (!state.position) return;
     const place = { label: cleanLabel(label), lat: state.position.lat, lon: state.position.lon };
-    state.places = [...state.places.filter((p) => p.label !== label), place].slice(-MAX_PLACES);
+    state.places = [...state.places.filter((p) => p.label.toLowerCase() !== place.label.toLowerCase()), place].slice(-MAX_PLACES);
     writeStored(StorageKey.PLACES, state.places);
     showDestinations();
     view.announce(`Saved ${place.label}`, "picker-announcer");
@@ -143,12 +169,22 @@ function setDestination(destination) {
   if (destination && !view.focusOptions()) picker.focusBar();
 }
 
+function suggestedSlot() {
+  if (state.destination || !state.position || state.positionOld) return null;
+  const [home, work] = SLOTS.map((slot) => slotPlace(state.places, slot));
+  if (!home || !work) return null;
+  if (distanceMeters(state.position, home) <= SLOT_NEAR_M) return work.label;
+  if (distanceMeters(state.position, work) <= SLOT_NEAR_M) return home.label;
+  return null;
+}
+
 function showDestinations() {
   picker.showDestinations({
     active: state.destination,
     places: state.places,
     recents: state.recents,
     canSaveHere: Boolean(state.position) && !positionIsOld(nowSeconds()),
+    suggested: suggestedSlot(),
   });
 }
 
@@ -195,18 +231,30 @@ function watchLocation() {
     render();
     return;
   }
+  // A live fix is taken as now; only the quick fix, which may come from the system's cache,
+  // is dated by its own timestamp.
+  const onFix = ({ coords, timestamp }, cached = false) => {
+    const first = !state.position;
+    const wasOld = state.positionOld;
+    const at = cached ? Math.min(nowSeconds(), timestamp / 1000) : nowSeconds();
+    state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at };
+    state.locationProblem = null;
+    state.positionOld = nowSeconds() - at >= POSITION_OLD_ON_RETURN_S;
+    writeStored(StorageKey.LAST_FIX, state.position);
+    if (first || wasOld) showDestinations();
+    const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
+    const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
+    if (moved) render();
+    else renderStatus(nowSeconds());
+  };
+  // A quick network-based fix answers in a second or two while the precise one settles.
+  navigator.geolocation.getCurrentPosition(
+    (fix) => { if (!state.position || state.positionOld) onFix(fix, true); },
+    () => {},
+    { enableHighAccuracy: false, maximumAge: 120_000, timeout: 8_000 },
+  );
   navigator.geolocation.watchPosition(
-    ({ coords }) => {
-      const first = !state.position;
-      state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: nowSeconds() };
-      state.locationProblem = null;
-      state.positionOld = false;
-      if (first) showDestinations();
-      const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
-      const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
-      if (moved) render();
-      else renderStatus(nowSeconds());
-    },
+    (fix) => onFix(fix),
     ({ code }) => {
       state.locationProblem = { code };
       render();
@@ -327,7 +375,7 @@ function pollFeed() {
 function scheduleUpdates() {
   document.addEventListener("visibilitychange", whileVisible(onReturn));
   window.addEventListener("hashchange", () => {
-    const destination = parseDestinationLink(location.hash);
+    const destination = destinationFromLink(location.hash, state.places);
     if (destination) setDestination(destination);
   });
   for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => { state.lastInteraction = nowSeconds(); }, { passive: true });

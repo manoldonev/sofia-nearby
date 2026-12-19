@@ -11,6 +11,13 @@ function whereFrom(near, place) {
 
 const placeLabel = (place) => (place.landmark ? place.name : `${titleCase(place.name)}${place.metro ? " (metro)" : ""}`);
 
+// Home and Work lead the saved chips, in that order.
+const SLOT_ORDER = ["home", "work"];
+const slotRank = (place) => {
+  const rank = SLOT_ORDER.indexOf(place.label.toLowerCase());
+  return rank === -1 ? SLOT_ORDER.length : rank;
+};
+
 export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemovePlace }) {
   const bar = document.getElementById("destination");
   const dialog = document.getElementById("picker");
@@ -79,6 +86,11 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
     } else pick(shownPlaces[index]);
   });
 
+  saveForm.addEventListener("click", (event) => {
+    const slot = event.target.closest("button[data-slot]")?.dataset.slot;
+    if (slot) onSavePlace(slot);
+  });
+
   saveForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const label = saveLabel.value.trim();
@@ -88,12 +100,13 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
   });
 
   return {
-    showDestinations({ active, places, recents, canSaveHere }) {
+    showDestinations({ active, places, recents, canSaveHere, suggested }) {
       shownPlaces = places;
       const seen = new Set(active ? [active.label] : []);
       const once = (chip) => !seen.has(chip.label) && seen.add(chip.label);
       shownChips = [
-        ...places.map((place) => ({ ...place, kind: "saved" })),
+        ...places.filter((place) => place.label === suggested).map((place) => ({ ...place, kind: "suggested" })),
+        ...[...places].sort((a, b) => slotRank(a) - slotRank(b)).map((place) => ({ ...place, kind: "saved" })),
         ...recents.map((recent) => ({ ...recent, kind: "recent" })),
       ].filter(once);
       bar.replaceChildren(...present([
@@ -105,7 +118,8 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
         ...shownChips
           .map((chip, index) => [chip, index])
           .filter(([chip]) => !active || chip.label !== active.label)
-          .map(([chip, index]) => html("button", { type: "button", class: classes("chip", chip.kind), "data-chip": index }, localName(chip.label))),
+          .map(([chip, index]) => html("button", { type: "button", class: classes("chip", chip.kind), "data-chip": index },
+            chip.kind === "suggested" ? ["To ", localName(chip.label), "?"] : localName(chip.label))),
       ]));
       saved.replaceChildren(...places.map((place, index) =>
         html("li", {},
@@ -113,7 +127,7 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
           html("button", { type: "button", class: "remove", "data-action": "remove", "data-index": index },
             html("span", { "aria-hidden": "true" }, "✕"), html("span", { class: "sr-only" }, "Remove "), localName(place.label, { class: "sr-only" })))));
       if (places.length === 0) saved.replaceChildren(html("li", { class: "note" }, "None yet. Save a spot below while you are there."));
-      saveForm.querySelector("button").disabled = !canSaveHere;
+      for (const button of saveForm.querySelectorAll("button")) button.disabled = !canSaveHere;
     },
 
     // The place index may arrive while the dialog is open with a query typed.

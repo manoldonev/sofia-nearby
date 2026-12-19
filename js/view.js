@@ -106,7 +106,7 @@ function stopRef({ code, name }) {
   return [code && html("span", { class: "stop-code small" }, code), code ? " " : "", localName(titleCase(name))];
 }
 
-function transitOption(option, now) {
+function transitOption(option, now, hero = false) {
   const { route, headsign, board, metro, surface } = option;
   const next = metro ?? surface;
   const exit = (next ?? option).alight;
@@ -117,9 +117,10 @@ function transitOption(option, now) {
   const leaveIn = board.time - now - board.walk;
   const key = [option.kind, route.name, headsign, next?.route.name ?? ""].join("|");
   // A live row opens its stop's card; a metro row has no card, so it is not a button.
+  const rowClass = classes("option", option.hurry && "hurry", hero && "hero");
   const row = board.code
-    ? ["button", { type: "button", class: classes("option", option.hurry && "hurry"), "data-code": board.code, "data-scroll": "", "data-option": key }]
-    : ["div", { class: classes("option", option.hurry && "hurry"), "data-option": key }];
+    ? ["button", { type: "button", class: rowClass, "data-code": board.code, "data-scroll": "", "data-option": key }]
+    : ["div", { class: rowClass, "data-option": key }];
   return html(...row,
     html("span", { class: "option-badges" }, routeBadge(route), next && routeBadge(next.route)),
     html("span", { class: "option-body" },
@@ -139,15 +140,33 @@ function tripTotal(seconds) {
   return html("span", { class: "option-total" }, html("small", {}, "arrive in"), formatMinutes(seconds));
 }
 
-function walkOption(option, now) {
+function walkOption(option, now, hero = false) {
   const distance = option.meters < 1000 ? `${roundDistance(option.meters)} m` : `${(option.meters / 1000).toFixed(1)} km`;
-  return html("div", { class: "option" },
+  return html("div", { class: classes("option", hero && "hero") },
     html("span", { class: "route-badge walk-badge" }, "Walk"),
     html("span", { class: "option-body" },
       html("span", { class: "option-title" }, `Walk all the way · ${distance}`),
       html("span", { class: "option-detail" }, `arrive ~${formatClock(option.arrival)}`)),
     tripTotal(option.arrival - now));
 }
+
+const optionRow = (option, now, hero) => (option.kind === "walk" ? walkOption(option, now, hero) : transitOption(option, now, hero));
+
+// The best trip is the answer; the runner-up says what missing it costs; the rest wait behind a tap.
+function rankedOptions([best, runnerUp, ...rest], now) {
+  const missCost = runnerUp && Math.round((runnerUp.arrival - best.arrival) / 60);
+  return [
+    optionRow(best, now, true),
+    runnerUp && html("p", { class: "note miss-cost" }, missCost > 0 ? `Next best arrives ${missCost} min later:` : "Next best arrives about the same time:"),
+    runnerUp && optionRow(runnerUp, now, false),
+    rest.length > 0 && html("details", { class: "more-options", open: moreOptionsOpen ? "" : undefined },
+      html("summary", {}, `Other ways (${rest.length})`),
+      rest.map((option) => optionRow(option, now, false))),
+  ];
+}
+
+// Kept across rebuilds, so an update never folds the list a reader opened.
+let moreOptionsOpen = false;
 
 function emptyOptionsText({ livePending, liveMissing, canWiden }) {
   if (livePending || liveMissing) return "No metro trip or walk fits; buses, trams and trolleys show once live data is in.";
@@ -161,7 +180,7 @@ function optionList({ options, destination, livePending, liveMissing, canWiden, 
     liveMissing && html("p", { class: "note" }, "No live data: buses, trams and trolleys are left out."),
     options.length === 0
       ? html("p", { class: "note" }, emptyOptionsText({ livePending, liveMissing, canWiden }))
-      : options.map((option) => (option.kind === "walk" ? walkOption(option, now) : transitOption(option, now))),
+      : rankedOptions(options, now),
     html("p", { class: "note fine-print" }, "Direct trips, plus one change to or from the metro. Arrival times are estimates; metro times come from the timetable."));
 }
 
@@ -390,6 +409,9 @@ function patchText(container, nodes) {
 export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
   const pinned = document.getElementById("pinned");
   const list = document.getElementById("list");
+  list.addEventListener("toggle", (event) => {
+    if (event.target.matches?.(".more-options")) moreOptionsOpen = event.target.open;
+  }, true);
   const status = document.getElementById("status");
   const chips = document.getElementById("chips");
   const refresh = document.getElementById("refresh");

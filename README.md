@@ -16,7 +16,9 @@ A static PWA with no dependencies and no build step: <https://manoldonev.github.
   metro, and walking. It is not a general route planner.
 - `js/places.js` matches a typed place in Latin or Cyrillic against OpenStreetMap places, metro
   stations and stops; `js/picker.js` is the destination bar and search dialog. A destination is
-  kept in the URL (`#to=lat,lon,label`), so it can be bookmarked.
+  kept in the URL (`#to=lat,lon,label`), so it can be bookmarked. Places saved as Home and Work
+  are also reached by `#to=home` and `#to=work`, which the installed app offers as long-press
+  shortcuts.
 - `js/view.js` builds the DOM: the destination options, a hand-drawn-style sketch of the streets,
   parks and stops around you, and one card per stop. `js/streets.js` loads the sketch's tiles.
 
