@@ -1,6 +1,7 @@
 import { classes, html, present, svg } from "./dom.js";
 import { formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./format.js";
 import { offsetMeters, walkSeconds } from "./geo.js";
+import { placeBoxes } from "./layout.js";
 
 // The sketch is a north-up frame in SVG units; the search radius reaches SKETCH_REACH from you.
 const SKETCH_HALF_WIDTH = 160;
@@ -22,7 +23,6 @@ const STREET_LABEL_MARGIN = 6;
 const STREET_LABEL_UNITS_PER_CHAR = 3.6;
 const STREET_PREFIX = /^(бул\.|ул\.|пл\.)\s*/u;
 const MAJOR_LABEL_OVERHANG = 0.6;
-const BOX_NUDGES = [0, 1, -1, 2, -2];
 const STREET_LABEL_MAX_BEND = (25 * Math.PI) / 180;
 const PARK_LABEL_UNITS_PER_CHAR = 5.5;
 const SCALE_BAR_STEPS = [50, 100, 200, 500, 1000];
@@ -250,16 +250,16 @@ function sketch({ cards, quiet, scale, selected, destination, destinationOffset,
     const { x, y } = place(stop);
     return svg("circle", { class: "sketch-quiet", cx: x, cy: y, r: QUIET_DOT_RADIUS });
   });
-  // Paired stops across a street sit metres apart: nearest first, a box that would cover one
-  // already placed moves up or down a row, with a tick back to where the stop really is.
-  const placed = [];
-  const overlaps = (x, y) => placed.some((box) => Math.abs(box.x - x) < BADGE_WIDTH && Math.abs(box.y - y) < BADGE_HEIGHT);
-  for (const { stop } of cards) {
-    const at = place(stop);
-    const nudge = BOX_NUDGES.find((step) => !overlaps(at.x, at.y + step * (BADGE_HEIGHT + 1))) ?? 0;
-    placed.push({ stop, at, x: at.x, y: round1(at.y + nudge * (BADGE_HEIGHT + 1)) });
-  }
-  // Drawn farthest first, so the nearest stop stays on top where boxes still overlap.
+  // Paired stops across a street sit metres apart: a box that would cover another moves to a
+  // free spot nearby, with a tick back to where the stop really is.
+  const spots = cards.map(({ stop }) => place(stop));
+  const boxes = placeBoxes(spots, { width: BADGE_WIDTH, height: BADGE_HEIGHT, frame: { halfWidth: SKETCH_HALF_WIDTH, halfHeight: SKETCH_HALF_HEIGHT } });
+  const placed = cards.map(({ stop }, index) => ({ stop, at: spots[index], ...boxes[index] }));
+  const edgeToward = (at, x, y) => [
+    Math.max(x - BADGE_WIDTH / 2, Math.min(x + BADGE_WIDTH / 2, at.x)),
+    Math.max(y - BADGE_HEIGHT / 2, Math.min(y + BADGE_HEIGHT / 2, at.y)),
+  ];
+  // Drawn farthest first, so the nearest stop stays on top if a crowded frame forces an overlap.
   const stopBoxes = placed.toReversed().map(({ stop, at, x, y }) => {
     return svg("g", {
       class: classes("sketch-stop", selected === stop.code && "selected"),
@@ -269,7 +269,7 @@ function sketch({ cards, quiet, scale, selected, destination, destinationOffset,
       tabindex: 0,
       "aria-label": `Stop ${stop.code}, ${titleCase(stop.name)}, ${where(stop)}`,
     },
-      y !== at.y && svg("line", { class: "tick", x1: at.x, y1: at.y, x2: x, y2: y + (y < at.y ? BADGE_HEIGHT / 2 : -BADGE_HEIGHT / 2) }),
+      (x !== at.x || y !== at.y) && svg("line", { class: "tick", x1: at.x, y1: at.y, x2: edgeToward(at, x, y)[0], y2: edgeToward(at, x, y)[1] }),
       svg("circle", { class: "spot", cx: at.x, cy: at.y, r: 1.6 }),
       badgeRect("hit-area", x, y, BADGE_HIT_PADDING),
       svg("g", { filter: "url(#wobble)" }, badgeRect("badge", x, y, 0)),
