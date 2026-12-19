@@ -72,6 +72,7 @@ const state = {
   fetching: false,
   lastInteraction: Date.now() / 1000,
   fetchStartedAt: 0,
+  shownPositionOld: false,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
   destination: parseDestinationLink(location.hash),
@@ -198,10 +199,9 @@ function watchLocation() {
     ({ coords }) => {
       const first = !state.position;
       state.position = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: nowSeconds() };
-      const wasOld = positionIsOld(nowSeconds());
       state.locationProblem = null;
       state.positionOld = false;
-      if (first || wasOld) showDestinations();
+      if (first) showDestinations();
       const threshold = Math.max(BOARD_MOVE_THRESHOLD_M, coords.accuracy / 2);
       const moved = !state.boardPosition || distanceMeters(state.boardPosition, state.position) >= threshold;
       if (moved) render();
@@ -227,6 +227,13 @@ function positionIsOld(now) {
 }
 
 function renderStatus(now) {
+  // A fix turns old by the clock, a return or an error, and fresh by a new fix; "Save where I
+  // am" follows it through every path from here.
+  const old = positionIsOld(now);
+  if (old !== state.shownPositionOld) {
+    state.shownPositionOld = old;
+    showDestinations();
+  }
   const age = feedAgeSeconds(now);
   view.showStatus(describeStatus({
     accuracy: state.position?.accuracy,
@@ -298,10 +305,7 @@ const whileVisible = (update) => () => {
 // absolute times, so the board says it is updating rather than that live data is gone.
 function onReturn() {
   state.lastInteraction = nowSeconds();
-  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) {
-    state.positionOld = true;
-    showDestinations();
-  }
+  if (state.position && nowSeconds() - state.position.at >= POSITION_OLD_ON_RETURN_S) state.positionOld = true;
   if (state.networkError) {
     state.networkError = null;
     loadData().then(() => {
