@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { placeBoxes, SKETCH_FRAME, sketchFrame } from "../app/js/layout.js";
+import { placeBoxes, SKETCH_FRAME, sketchFrame } from "../app/js/ui/sketch/layout.js";
 
 const size = { width: 30, height: 15, frame: { halfWidth: 160, halfHeight: 120 } };
 const overlap = (a, b) => Math.abs(a.x - b.x) < size.width && Math.abs(a.y - b.y) < size.height;

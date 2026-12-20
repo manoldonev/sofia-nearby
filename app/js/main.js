@@ -10,12 +10,12 @@ import { createFeed } from "./effects/feed.js";
 import { watchLocation } from "./effects/location.js";
 import { createStreetLoader } from "./effects/streets.js";
 import { watchForUpdates } from "./effects/updates.js";
-import { frameHalfExtentMeters, sketchFrame } from "./layout.js";
-import { createPicker } from "./picker.js";
 import { destinationFromLink, feedAgeSeconds, feedUsable, isIdle, isOldAt, liveDataNotice, pickerProps, positionIsOld, RADII, samePickerProps, storedFix } from "./state/selectors.js";
 import { readStored, readStoredPlaces, writeStored } from "./state/storage.js";
 import { createStore } from "./state/store.js";
-import { createView } from "./view.js";
+import { createView } from "./ui/board.js";
+import { createPicker } from "./ui/picker.js";
+import { frameHalfExtentMeters, sketchFrame } from "./ui/sketch/layout.js";
 
 const nowSeconds = () => Date.now() / 1000;
 const storedRadius = readStored(StorageKey.RADIUS, DEFAULT_RADIUS);

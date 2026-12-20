@@ -68,3 +68,7 @@ export const frameHalfExtentMeters = ({ unitsPerMeter }) => ({
   east: SKETCH_FRAME.halfWidth / unitsPerMeter,
   north: SKETCH_FRAME.halfHeight / unitsPerMeter,
 });
+
+export const round1 = (value) => Math.round(value * 10) / 10;
+export const insideFrame = ([x, y], margin = 0) => Math.abs(x) < SKETCH_FRAME.halfWidth - margin && Math.abs(y) < SKETCH_FRAME.halfHeight - margin;
+export const pointList = (points) => points.map((p) => p.join(",")).join(" ");
