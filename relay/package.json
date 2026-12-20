@@ -1,0 +1,8 @@
+{
+  "name": "sofia-nearby-relay",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}
