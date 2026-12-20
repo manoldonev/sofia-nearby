@@ -1,5 +1,5 @@
 // shell:start (written by tools/sync-shell.mjs; run it after changing a file of the shell)
-const VERSION = "c6acfa5f62bd";
+const VERSION = "95a369ca8fcc";
 const TILES_VERSION = "fc278627e1af";
 const SHELL = [
   "./",
