@@ -81,6 +81,7 @@ const state = {
   fetching: false,
   lastInteraction: Date.now() / 1000,
   fetchStartedAt: 0,
+  updateReady: false,
   radius: RADII.includes(storedRadius) ? storedRadius : DEFAULT_RADIUS,
   selected: null,
   destination: destinationFromLink(location.hash, storedPlaces),
@@ -276,6 +277,7 @@ function renderStatus(now) {
     feedAgeSeconds: age,
     stale: age !== undefined && feedIsStale(age),
     paused: !state.fetching && feedPaused(now),
+    updateReady: state.updateReady,
   }));
 }
 
@@ -412,5 +414,27 @@ async function start() {
   loadExtras();
 }
 
+// A new version installs in the background and waits; it takes over while the page is hidden,
+// and the page reloads unseen into it.
+async function watchForUpdates() {
+  if (!navigator.serviceWorker) return;
+  let controlled = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (controlled && document.hidden) location.reload();
+    controlled = true;
+  });
+  const registration = await navigator.serviceWorker.register("sw.js");
+  const noteWaiting = () => {
+    state.updateReady = Boolean(registration.waiting && navigator.serviceWorker.controller);
+    renderStatus(nowSeconds());
+  };
+  registration.addEventListener("updatefound", () => registration.installing?.addEventListener("statechange", noteWaiting));
+  noteWaiting();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) registration.waiting?.postMessage("skip-waiting");
+    else registration.update().catch(() => {});
+  });
+}
+
 start();
-navigator.serviceWorker?.register("sw.js").catch(() => {});
+watchForUpdates().catch(() => {});

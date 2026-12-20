@@ -30,6 +30,7 @@ test("missed departures do not crowd out the ones you can catch: only the last m
 test("the status shows the data's age and flags a failed or stale feed", () => {
   assert.deepEqual(describeStatus({ accuracy: 12.4, feedAgeSeconds: 14, stale: false }), { text: "GPS ±12 m · live data 14 s old", problem: false });
   assert.deepEqual(describeStatus({ feedAgeSeconds: 600, stale: true }), { text: "Locating… · live data 10 min old", problem: true });
+  assert.deepEqual(describeStatus({ accuracy: 12.4, feedAgeSeconds: 14, stale: false, updateReady: true }), { text: "GPS ±12 m · live data 14 s old · update on next open", problem: false });
   assert.deepEqual(describeStatus({ accuracy: 8, feedError: "HTTP 503" }), { text: "GPS ±8 m · Live data failed (HTTP 503)", problem: true });
   assert.deepEqual(describeStatus({ accuracy: 8, feedError: "timed out", feedAgeSeconds: 900, stale: true }),
     { text: "GPS ±8 m · Live data failed (timed out), last update 15 min old", problem: true });

@@ -33,7 +33,12 @@ const formatAgeSeconds = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.r
 
 // `positionAgeSeconds` is set only when the fix may no longer be where you are.
 // `locationBlocked`: location was refused while an earlier fix is on screen.
-export function describeStatus({ accuracy, positionAgeSeconds, locationBlocked, feedError, feedAgeSeconds, stale, paused }) {
+export function describeStatus({ updateReady, ...status }) {
+  const described = describeLiveStatus(status);
+  return updateReady ? { ...described, text: `${described.text} · update on next open` } : described;
+}
+
+function describeLiveStatus({ accuracy, positionAgeSeconds, locationBlocked, feedError, feedAgeSeconds, stale, paused }) {
   const rough = accuracy > ROUGH_ACCURACY_M;
   const oldFix = positionAgeSeconds !== undefined || Boolean(locationBlocked);
   const location = accuracy === undefined ? "Locating…"
