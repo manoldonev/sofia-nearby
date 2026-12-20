@@ -1,9 +1,13 @@
-// Serves the Sofia live feed to the app compressed and cut to the trips near the asking phone:
-// the official feed is one uncompressed file for the whole city, about 0.5 MB.
+// Serves the Sofia live feed to the app compressed and cut to the trips near the asking phone,
+// each kept only at the stops the app reads: the official feed is one uncompressed file for the
+// whole city, about 0.5 MB.
+import metro from "../app/data/metro.json";
 import network from "../app/data/network.json";
 import { parseTripUpdates } from "../app/js/core/gtfs-realtime.js";
+import { indexNetwork } from "../app/js/core/model.js";
 import { FEED_URL, parsePoint } from "../app/js/core/relay-protocol.js";
-import { tripsNear } from "./filter.js";
+import { transferStopCodes } from "../app/js/core/toward.js";
+import { tripsFor } from "./filter.js";
 
 // The official feed is fetched at most this often per worker instance, whoever asks.
 const UPSTREAM_MAX_AGE_MS = 15_000;
@@ -14,6 +18,9 @@ const UPSTREAM_TIMEOUT_MS = 5_000;
 // The feed is about 0.5 MB; a body far past that is not the feed.
 const UPSTREAM_MAX_BYTES = 5_000_000;
 const CORS = { "access-control-allow-origin": "*" };
+
+const { stopNames } = indexNetwork(network);
+const transferCodes = transferStopCodes(network, metro);
 
 let latest = null;
 let pending = null;
@@ -68,7 +75,7 @@ export default {
     const to = parsePoint(url.searchParams.get("to"));
     try {
       const { timestamp, trips } = await feed();
-      return json(200, { timestamp, trips: tripsNear(trips, network.stops, to ? [near, to] : [near]) }, request);
+      return json(200, { timestamp, trips: tripsFor(trips, network.stops, stopNames, to ? [near, to] : [near], transferCodes) }, request);
     } catch {
       return json(502, { error: "live data unavailable" }, request);
     }

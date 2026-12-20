@@ -7,6 +7,7 @@ on:
       - relay/**
       - app/js/**
       - app/data/network.json
+      - app/data/metro.json
   workflow_dispatch:
 
 permissions:

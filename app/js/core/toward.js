@@ -64,6 +64,9 @@ function transferHubs(network, metro) {
   return hubCache.get(metro);
 }
 
+// The surface stops where a change to or from the metro can happen; the relay keeps their calls.
+export const transferStopCodes = (network, metro) => new Set(transferHubs(network, metro).byStop.keys());
+
 // The hub lookup scans every stop against every platform once; call this while the app is idle.
 export const warmTransferHubs = (network, metro) => void transferHubs(network, metro);
 

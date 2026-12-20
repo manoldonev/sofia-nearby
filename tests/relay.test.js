@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parsePoint } from "../app/js/core/relay-protocol.js";
-import { tripsNear } from "../relay/filter.js";
+import { trimTrip, tripsFor } from "../relay/filter.js";
 
 const stops = [
   { code: "0001", lat: 42.6977, lon: 23.3219 },
@@ -10,11 +10,21 @@ const stops = [
 ];
 const trip = (routeId, ...ids) => ({ routeId, stopTimes: ids.map((stopId, i) => ({ stopId, time: 1000 + i })) });
 
-test("keeps whole trips that call near any point, matching platform prefixes", () => {
+test("keeps the trips that call near any point, matching platform prefixes", () => {
+  const tripsNear = (all, at, points) => tripsFor(all, at, new Map(), points, new Set());
   const trips = [trip("A1", "A0001", "A0002"), trip("TM5", "TM0002"), trip("TB9", "TB0003")];
   assert.deepEqual(tripsNear(trips, stops, [{ lat: 42.6977, lon: 23.3219 }]).map((t) => t.routeId), ["A1"]);
   assert.deepEqual(tripsNear(trips, stops, [{ lat: 42.6977, lon: 23.3219 }, { lat: 42.65, lon: 23.38 }]).map((t) => t.routeId), ["A1", "TM5"]);
   assert.equal(tripsNear(trips, stops, [{ lat: 42.6977, lon: 23.3219 }])[0].stopTimes.length, 2);
+});
+
+test("a relayed trip keeps the stops the app reads: nearby ones, the next differently named stop after each, and where it ends", () => {
+  const names = new Map([["0001", "A"], ["0002", "A"], ["0003", "B"], ["0004", "C"], ["0005", "D"], ["0006", "D"]]);
+  const long = trip("A1", "A0001", "A0002", "A0003", "A0004", "A0005", "A0006");
+  const kept = (keep) => trimTrip(long, new Set(keep), names).stopTimes.map(({ stopId }) => stopId);
+  assert.deepEqual(kept(["0001"]), ["A0001", "A0003", "A0004", "A0006"]);
+  assert.deepEqual(kept(["0004"]), ["A0004", "A0005", "A0006"]);
+  assert.deepEqual(kept([]), ["A0004", "A0006"]);
 });
 
 test("accepts only points near Sofia", () => {
