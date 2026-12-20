@@ -1,0 +1,58 @@
+name: Data
+
+# Rebuilds the stop list and the metro timetable from the official static timetable each night,
+# before service starts, and ships them when more than their date changed.
+on:
+  schedule:
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Download the static timetable
+        run: |
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/gtfs.zip" https://gtfs.sofiatraffic.bg/api/v1/static
+          unzip -q "$RUNNER_TEMP/gtfs.zip" -d "$RUNNER_TEMP/gtfs"
+      - run: node tools/build-data.mjs "$RUNNER_TEMP/gtfs" "$(date -u +%F)"
+      - name: Find out whether more than the date changed
+        id: diff
+        run: |
+          changed=$(node -e '
+            const { execFileSync } = require("node:child_process");
+            const { readFileSync } = require("node:fs");
+            const strip = (text) => JSON.stringify({ ...JSON.parse(text), asOf: null });
+            const files = ["app/data/network.json", "app/data/metro.json"];
+            console.log(files.some((file) => strip(readFileSync(file, "utf8")) !== strip(execFileSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" }))));
+          ')
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - if: steps.diff.outputs.changed == 'true'
+        run: |
+          node tools/sync-shell.mjs
+          npm test
+      - if: steps.diff.outputs.changed == 'true'
+        name: Commit and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/data/network.json app/data/metro.json app/sw.js app/index.html
+          git commit -m "Refresh the stop list and metro timetable ($(date -u +%F))"
+          git push
+          # A push made with the workflow token starts no workflows, so the deploys are started here.
+          gh workflow run pages.yml --ref main
+          gh workflow run relay.yml --ref main
