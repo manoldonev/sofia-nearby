@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "python3 -m http.server 8000",
+    "start": "python3 -m http.server 8000 -d app",
     "test": "node --test",
     "check": "tsc -p jsconfig.json",
     "deploy:relay": "relay/deploy.sh"
