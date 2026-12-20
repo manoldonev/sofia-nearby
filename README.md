@@ -7,7 +7,7 @@ where you are going and it tells you which line to take, from which stop, and wh
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<!-- screenshot: docs/screenshot-mobile.png -->
+<img src="docs/screenshot-mobile.png" alt="Sofia Nearby on a phone: the best way to Lozenets, bus 94 from a stop two minutes away, leave in 4 minutes, arrive in 17; the runner-up, trolley 6, arrives 2 minutes later." width="320">
 
 ## Use it
 
