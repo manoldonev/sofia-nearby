@@ -6,7 +6,7 @@ export const RELAY_URL = "https://sofia-nearby-feed.manol-donev.workers.dev";
 export const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };
 export const DEFAULT_RADIUS = 500;
 // The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
-export const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations", LAST_FIX: "sofia-nearby:lastFix" };
+export const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations", LAST_FIX: "sofia-nearby:lastFix", INSTALL_HINT_DISMISSED: "sofia-nearby:installHintDismissed" };
 export const MAX_PLACES = 6;
 export const MAX_RECENTS = 3;
 export const FEED_REFRESH_MS = 30_000;

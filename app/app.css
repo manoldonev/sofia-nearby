@@ -297,3 +297,16 @@ html { scroll-padding-top: var(--header-height); }
   font-size: 1.125rem;
   font-weight: 700;
 }
+.install-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.install-hint span { flex: 1 1 14em; }
+.install-hint[hidden], #install[hidden] { display: none; }
+

@@ -14,6 +14,7 @@ import { destinationFromLink, feedAgeSeconds, feedUsable, isIdle, isOldAt, liveD
 import { readStored, readStoredPlaces, writeStored } from "./state/storage.js";
 import { createStore } from "./state/store.js";
 import { createView } from "./ui/board.js";
+import { offerInstall } from "./ui/install.js";
 import { createPicker } from "./ui/picker.js";
 import { frameHalfExtentMeters, sketchFrame } from "./ui/sketch/layout.js";
 
@@ -237,6 +238,7 @@ watchLocation({
 feed.refresh();
 scheduleUpdates();
 loadAll();
+offerInstall();
 watchForUpdates((ready) => {
   state.updateReady = ready;
   renderStatus(nowSeconds());
