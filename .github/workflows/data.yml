@@ -47,12 +47,9 @@ jobs:
         name: Commit and deploy
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/data/network.json app/data/metro.json app/sw.js app/index.html
-          git commit -m "Refresh the stop list and metro timetable ($(date -u +%F))"
-          git push
-          # A push made with the workflow token starts no workflows, so the deploys are started here.
+          node tools/commit-files.mjs "Refresh the stop list and metro timetable ($(date -u +%F))" app/data/network.json app/data/metro.json app/sw.js app/index.html
+          # A commit made with the workflow token starts no workflows, so the deploys are started here.
           gh workflow run pages.yml --ref main
           gh workflow run relay.yml --ref main
