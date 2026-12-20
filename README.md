@@ -7,7 +7,10 @@ where you are going and it tells you which line to take, from which stop, and wh
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/screenshot-mobile.png" alt="Sofia Nearby on a phone: the best way to Lozenets, bus 94 from a stop two minutes away, leave in 4 minutes, arrive in 17; the runner-up, trolley 6, arrives 2 minutes later." width="320">
+<p>
+  <img src="docs/screenshot-map.png" alt="Sofia Nearby on a phone: a hand-drawn map of the streets and stops around you, an arrow towards Lozenets, and the nearest stop's live departures." width="300">
+  <img src="docs/screenshot-directions.png" alt="The best way to Lozenets: bus 94 from a stop two minutes away, leave in 4 minutes, arrive in 17; the runner-up, trolley 6, arrives 2 minutes later." width="300">
+</p>
 
 ## Use it
 
