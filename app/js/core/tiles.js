@@ -1,4 +1,5 @@
-// Map tiles for the sketch: data/streets/<x>_<y>.json, streets and parks, built by tools/build-osm.mjs.
+// Map tiles for the sketch: data/streets/<x>_<y>.json, streets and parks, built by
+// tools/build-osm.mjs.
 
 export const TILE_DEGREES = 0.01;
 export const COORDINATE_SCALE = 1e5;
@@ -33,23 +34,3 @@ export const mapFrom = (tiles) => ({
   streets: unique(tiles.map((tile) => tile.streets)),
   areas: unique(tiles.map((tile) => tile.areas)),
 });
-
-export function createStreetLoader(baseUrl, onLoaded) {
-  const tiles = new Map();
-  return {
-    request(keys) {
-      for (const key of keys) {
-        if (tiles.has(key)) continue;
-        tiles.set(key, null);
-        // A missing tile has no streets; a network failure is retried on the next request.
-        fetch(`${baseUrl}/${key}.json`)
-          .then((response) => (response.ok ? response.json() : { streets: [], areas: [] }))
-          .then((streets) => {
-            tiles.set(key, streets);
-            onLoaded();
-          }, () => tiles.delete(key));
-      }
-    },
-    loaded: (keys) => keys.map((key) => tiles.get(key)).filter(Boolean),
-  };
-}

@@ -1,7 +1,9 @@
 // The rules of one visit, kept free of the page so they can be tested: how old a fix is, what
 // the picker offers, when the feed must be asked again and when polling pauses.
-import { distanceMeters } from "./core/geo.js";
-import { roundPoint } from "./core/relay-protocol.js";
+import { distanceMeters } from "../core/geo.js";
+import { feedIsStale } from "../core/model.js";
+import { parseDestinationLink } from "../core/places.js";
+import { roundPoint } from "../core/relay-protocol.js";
 
 export const RADII = [300, 500, 800];
 // Moving this far from where the relay was asked fetches again.
@@ -70,3 +72,26 @@ export function needsNewArea({ feedFor, position, destination }) {
 export const reaskAfterFetch = (state) => !state.feedError && needsNewArea(state);
 
 export const isIdle = (lastInteraction, now, saveData) => now - lastInteraction > (saveData ? IDLE_AFTER_SAVE_DATA_S : IDLE_AFTER_S);
+
+// `#to=home` and `#to=work` (the app shortcuts) name a saved slot.
+export function destinationFromLink(hash, places) {
+  const slot = /^#to=(home|work)$/i.exec(hash);
+  if (!slot) return parseDestinationLink(hash);
+  const place = slotPlace(places, slot[1]);
+  return place && { label: place.label, lat: place.lat, lon: place.lon };
+}
+
+export function feedAgeSeconds({ trips, feedTimestamp, fetchedAt }, now) {
+  return trips ? Math.max(0, Math.round(now - (feedTimestamp || fetchedAt))) : undefined;
+}
+
+export function feedUsable(state, now) {
+  const age = feedAgeSeconds(state, now);
+  return age !== undefined && !feedIsStale(age);
+}
+
+export function liveDataNotice({ fetching, trips, feedError }, paused) {
+  if (fetching) return trips ? "Updating live data…" : "Loading arrivals…";
+  if (trips && paused) return "Paused to save data. Tap anywhere to update.";
+  return trips || feedError ? "Live data unavailable. Showing stops only." : "Loading arrivals…";
+}

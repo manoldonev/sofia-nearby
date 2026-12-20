@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AREA_RADIUS_M, ROUND_DIGITS, roundPoint } from "../app/js/core/relay-protocol.js";
 import { offsetMeters } from "../app/js/core/geo.js";
-import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, RADII, reaskAfterFetch, RELAY_REASK_M, samePickerProps, storedFix } from "../app/js/session.js";
+import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, RADII, reaskAfterFetch, RELAY_REASK_M, samePickerProps, storedFix } from "../app/js/state/selectors.js";
 
 const NOW = 1_800_000_000;
 const home = { label: "Home", lat: 42.6977, lon: 23.3219 };
@@ -73,4 +73,22 @@ test("the relay's area covers every stop the app reads from one answer", () => {
   const corner = offsetMeters(sent, { lat: sent.lat + cell, lon: sent.lon + cell });
   const reach = Math.hypot(corner.east, corner.north) + RELAY_REASK_M + Math.max(...RADII);
   assert.ok(reach <= AREA_RADIUS_M, `the app reads up to ${Math.round(reach)} m from the point it sends`);
+});
+
+test("a link names a place, or a saved Home or Work on this phone", async () => {
+  const { destinationFromLink } = await import("../app/js/state/selectors.js");
+  assert.deepEqual(destinationFromLink("#to=home", [home, work]), home);
+  assert.deepEqual(destinationFromLink("#to=WORK", [home, work]), work);
+  assert.equal(destinationFromLink("#to=home", [work]), undefined);
+  assert.equal(destinationFromLink("#to=42.68476,23.31896,NDK", []).label, "NDK");
+});
+
+test("live data is usable for five minutes and the notice says why it is missing", async () => {
+  const { feedUsable, liveDataNotice } = await import("../app/js/state/selectors.js");
+  assert.equal(feedUsable({ trips: [], feedTimestamp: NOW - 299 }, NOW), true);
+  assert.equal(feedUsable({ trips: [], feedTimestamp: NOW - 301 }, NOW), false);
+  assert.equal(feedUsable({ trips: null }, NOW), false);
+  assert.equal(liveDataNotice({ fetching: true, trips: [] }, false), "Updating live data…");
+  assert.equal(liveDataNotice({ fetching: false, trips: [] }, true), "Paused to save data. Tap anywhere to update.");
+  assert.equal(liveDataNotice({ fetching: false, trips: null, feedError: "timed out" }, false), "Live data unavailable. Showing stops only.");
 });

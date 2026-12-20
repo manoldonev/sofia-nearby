@@ -1,5 +1,5 @@
 // shell:start (written by tools/sync-shell.mjs; run it after changing a file of the shell)
-const VERSION = "5dd8767b341b";
+const VERSION = "edf00309df31";
 const TILES_VERSION = "fc278627e1af";
 const SHELL = [
   "./",
@@ -10,7 +10,6 @@ const SHELL = [
   "data/network.json",
   "data/metro.json",
   "data/places.json",
-  "js/app.js",
   "js/config.js",
   "js/core/format.js",
   "js/core/geo.js",
@@ -19,12 +18,21 @@ const SHELL = [
   "js/core/model.js",
   "js/core/places.js",
   "js/core/relay-protocol.js",
+  "js/core/tiles.js",
   "js/core/toward.js",
   "js/dom.js",
+  "js/effects/data.js",
+  "js/effects/feed.js",
+  "js/effects/http.js",
+  "js/effects/location.js",
+  "js/effects/streets.js",
+  "js/effects/updates.js",
   "js/layout.js",
+  "js/main.js",
   "js/picker.js",
-  "js/session.js",
-  "js/streets.js",
+  "js/state/selectors.js",
+  "js/state/storage.js",
+  "js/state/store.js",
   "js/view.js"
 ];
 // shell:end

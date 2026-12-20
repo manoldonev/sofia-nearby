@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const APP = fileURLToPath(new URL("../app/", import.meta.url));
-const ENTRY = "js/app.js";
+const ENTRY = "js/main.js";
 const STATIC = ["./", "app.css", "manifest.webmanifest", "icon-192.png", "icon-512.png", "data/network.json", "data/metro.json", "data/places.json"];
 
 const walk = (dir) => readdirSync(join(APP, dir), { withFileTypes: true })

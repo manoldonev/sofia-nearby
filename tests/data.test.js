@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { indexMetro, serviceDays } from "../app/js/core/metro.js";
 import { indexNetwork } from "../app/js/core/model.js";
-import { mapFrom, tilesAround } from "../app/js/streets.js";
+import { mapFrom, tilesAround } from "../app/js/core/tiles.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../app/${path}`, import.meta.url)));
 const network = read("data/network.json");

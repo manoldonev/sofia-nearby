@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // The app loads the tiles that overlap its sketch, so the tiling is the app's own.
-import { COORDINATE_SCALE, TILE_DEGREES } from "../app/js/streets.js";
+import { COORDINATE_SCALE, TILE_DEGREES } from "../app/js/core/tiles.js";
 
 const PLACE_FILTERS = [
   "nwr/place=suburb,quarter,neighbourhood,village,locality,square",
