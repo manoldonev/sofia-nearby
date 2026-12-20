@@ -90,8 +90,7 @@ export function feedUsable(state, now) {
   return age !== undefined && !feedIsStale(age);
 }
 
-export function liveDataNotice({ fetching, trips, feedError }, paused) {
+export function liveDataNotice({ fetching, trips, feedError }) {
   if (fetching) return trips ? "Updating live data…" : "Loading arrivals…";
-  if (trips && paused) return "Paused to save data. Tap anywhere to update.";
   return trips || feedError ? "Live data unavailable. Showing stops only." : "Loading arrivals…";
 }

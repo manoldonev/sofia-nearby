@@ -12,15 +12,13 @@ export const roundDistance = (meters) => Math.round(meters / 10) * 10;
 
 export const firstCatchable = (times, now, walkSeconds) => times.find((time) => time >= now + walkSeconds) ?? Infinity;
 
-// The next departures you can still walk to, led by the last one you cannot, shown struck out
-// so a bus pulling away is not a surprise.
+// The next departures you can still walk to. One you cannot reach is left out: shown beside
+// the others, even struck out, it reads as the next one to weak eyes.
 export function formatWaits(times, now, walkSeconds = 0) {
-  const missed = times.filter((time) => time < now + walkSeconds);
   const catchable = times.filter((time) => time >= now + walkSeconds).slice(0, WAITS_SHOWN);
-  const shown = [...missed.slice(-1).map((time) => ({ time, missed: true })), ...catchable.map((time) => ({ time, missed: false }))];
-  const parts = shown.map(({ time, missed: isMissed }, index) => {
+  const parts = catchable.map((time, index) => {
     const minutes = Math.max(0, Math.floor((time - now) / 60));
-    return { text: index === 0 && minutes === 0 ? "now" : String(minutes), missed: isMissed };
+    return { text: index === 0 && minutes === 0 ? "now" : String(minutes) };
   });
   return { parts, showMinuteUnit: parts.at(-1)?.text !== "now" };
 }
@@ -42,18 +40,20 @@ export function describeStatus({ updateReady, ...status }) {
 function describeLiveStatus({ accuracy, positionAgeSeconds, locationBlocked, feedError, feedAgeSeconds, stale, paused }) {
   const rough = accuracy > ROUGH_ACCURACY_M;
   const oldFix = positionAgeSeconds !== undefined || Boolean(locationBlocked);
+  // A good fix goes unsaid; only a location worth doubting takes room in the line.
   const location = accuracy === undefined ? "Locating…"
     : locationBlocked ? "Location blocked, showing the last fix"
       : positionAgeSeconds !== undefined ? `GPS from ${formatAgeSeconds(positionAgeSeconds)} ago, finding you…`
-      : `GPS ${rough ? "rough, " : ""}±${Math.round(accuracy)} m`;
-  const age = feedAgeSeconds === undefined ? "" : `${formatAgeSeconds(feedAgeSeconds)} old`;
+      : rough ? `GPS rough (±${Math.round(accuracy)} m)` : "";
+  const lead = location ? `${location} · ` : "";
+  const age = feedAgeSeconds === undefined ? "" : `${formatAgeSeconds(feedAgeSeconds)} ago`;
   if (feedError) {
     const lastUpdate = age ? `, last update ${age}` : "";
-    return { text: `${location} · Live data failed (${feedError})${lastUpdate}`, problem: true };
+    return { text: `${lead}Live data failed (${feedError})${lastUpdate}`, problem: true };
   }
-  if (!age) return { text: `${location} · loading live data…`, problem: oldFix };
-  if (paused) return { text: `${location} · live data ${age}, paused · tap to update`, problem: oldFix };
-  return { text: `${location} · live data ${age}`, problem: stale || oldFix };
+  if (!age) return { text: `${lead}Loading live data…`, problem: oldFix };
+  if (paused) return { text: `${lead}Updated ${age}, paused`, problem: oldFix };
+  return { text: `${lead}Updated ${age}`, problem: stale || oldFix };
 }
 
 // `code` is a GeolocationPositionError code, or undefined when the browser has no geolocation.

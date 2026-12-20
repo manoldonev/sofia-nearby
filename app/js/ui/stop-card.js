@@ -7,7 +7,7 @@ function waitsText(times, now, walk) {
   const { parts, showMinuteUnit } = formatWaits(times, now, walk);
   const spans = parts.flatMap((part, index) => [
     index > 0 && " · ",
-    html("span", { class: classes(part.missed && "missed") }, part.text, part.missed && html("span", { class: "sr-only" }, " (too soon to catch)")),
+    html("span", {}, part.text),
   ]);
   return html("span", { class: "waits" }, spans, showMinuteUnit && html("small", {}, " min"));
 }

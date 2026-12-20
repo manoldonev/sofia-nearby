@@ -44,7 +44,10 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
     if (button) onRadiusChange(Number(button.dataset.radius));
   });
   refresh.addEventListener("click", onRefresh);
-  list.addEventListener("click", (event) => select(event.target));
+  list.addEventListener("click", (event) => {
+    if (closestTo(event, "[data-action=resume]")) onRefresh();
+    else select(event.target);
+  });
   list.addEventListener("keydown", (event) => {
     if ((event.key === "Enter" || event.key === " ") && closestTo(event, ".sketch-stop")) {
       event.preventDefault();
@@ -85,6 +88,7 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
     // shown, so a screen reader's place and keyboard focus survive the 10 s clock ticks.
     showBoard(board) {
       const nodes = present([
+        board.paused && html("button", { type: "button", class: "paused-banner", "data-action": "resume" }, "Paused to save data. Tap to update."),
         board.notice && html("p", { class: "message" }, board.notice),
         board.widened && html("p", { class: "message" }, `No stops within ${board.radius} m. Showing the nearest ${board.cards.length + board.quiet.length}.`),
         board.options && optionList(board),

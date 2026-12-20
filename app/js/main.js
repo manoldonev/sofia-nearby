@@ -143,6 +143,8 @@ function render() {
   }
 
   const usable = feedUsable(state, now);
+  // Someone watching without touching would not notice a quiet hint that updates stopped.
+  const paused = !state.fetching && Boolean(state.trips) && feedPaused(now);
   const common = { network: state.network, trips: usable ? state.trips : null, position: state.position, radius: state.radius, now };
   const { destination } = state;
   const board = stopBoard({ ...common, horizon: HORIZON_S });
@@ -160,7 +162,8 @@ function render() {
     radius: state.radius,
     accuracy: state.position.accuracy,
     selected: state.selected,
-    notice: usable ? undefined : liveDataNotice(state, feedPaused(now)),
+    paused,
+    notice: usable || paused ? undefined : liveDataNotice(state),
     destination,
     destinationOffset: destination && offsetMeters(state.position, destination),
     options: destination ? towardOptions({ ...common, metro: state.metro, destination }) : null,

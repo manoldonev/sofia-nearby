@@ -2,7 +2,8 @@
   --bg: #f4f6f8;
   --card: #fff;
   --ink: #101820;
-  --soft: #5b6875;
+  --soft: #414c58;
+  --edge: #7d8996;
   --line: #e3e8ed;
   --accent: #0b6bcb;
   --on-accent: #fff;
@@ -16,7 +17,8 @@
     --bg: #0f1720;
     --card: #18232f;
     --ink: #eef3f7;
-    --soft: #9aa9b8;
+    --soft: #b9c5d1;
+    --edge: #6f8296;
     --line: #263442;
     --accent: #6db3ff;
     --on-accent: #06121f;
@@ -27,12 +29,17 @@
 
 * { box-sizing: border-box; }
 
+/* Sizes are in rem, so the browser's text size, and on iPhone the system text size, scale them. */
+html { font-size: 100%; }
+@supports (font: -apple-system-body) {
+  html { font: -apple-system-body; }
+}
 html, body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+body { font: 1rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 
 header { padding: 12px 16px 0; background: var(--bg); }
 
@@ -47,24 +54,24 @@ header { padding: 12px 16px 0; background: var(--bg); }
 }
 
 .title-row { display: flex; align-items: center; gap: 12px; }
-h1 { flex: 1; margin: 0; font-size: 20px; }
+h1 { flex: 1; margin: 0; font-size: 1.25rem; }
 
 button {
   font: inherit;
   color: inherit;
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 999px;
   padding: 8px 14px;
-  min-height: 40px;
+  min-height: 48px;
 }
 button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-#status { min-height: 18px; margin: 0; padding: 8px 0 0; font-size: 14px; color: var(--soft); }
+#status { min-height: 18px; margin: 0; padding: 8px 0 0; font-size: 0.875rem; color: var(--soft); }
 #status.problem { color: var(--warn); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.chips button { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+.chips button { padding: 4px 14px; font-size: 0.875rem; }
 
 main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .message { padding: 24px 8px; margin: 0; color: var(--soft); text-align: center; }
@@ -90,8 +97,8 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .sketch .kerb.kind-1 { stroke-width: 6.5; }
 .sketch .road.kind-1 { stroke-width: 4.3; }
 .sketch .park { fill: color-mix(in srgb, #4caf50 10%, transparent); stroke: #4c9a50; stroke-width: 1; }
-.sketch .park-label { font-size: 11px; fill: var(--park-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
-.sketch .street-label { font-size: 10px; fill: var(--soft); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sketch .park-label { font-size: 12px; fill: var(--park-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sketch .street-label { font-size: 11.5px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .sketch-note { font-size: 11px; fill: var(--soft) !important; }
 .sketch-scale { fill: none; stroke: var(--soft); }
 .sketch-quiet { fill: var(--paper); stroke: var(--soft); }
@@ -103,7 +110,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .sketch-stop { cursor: pointer; }
 .sketch-stop .hit-area { fill: transparent; }
 .sketch-stop .badge { fill: var(--paper); stroke: var(--ink); stroke-width: 1.3; }
-.sketch-stop text { font-size: 12.5px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.sketch-stop text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 12.5px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .sketch-stop.selected .badge { fill: var(--accent); stroke: var(--accent); }
 .sketch-stop.selected text { fill: var(--on-accent); }
 .sketch-stop:focus { outline: none; }
@@ -117,21 +124,20 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
 .stop.selected { box-shadow: 0 0 0 2px var(--accent); }
 .stop.quiet { color: var(--soft); }
 
-.stop-head { display: flex; align-items: baseline; gap: 8px; }
+.stop-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .stop-code {
   align-self: center;
-  padding: 0 8px;
-  height: 22px;
-  border-radius: 11px;
+  padding: 0.15em 0.6em;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-.stop-name { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 650; }
-.stop-distance { font-size: 14px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stop-name { flex: 1 1 10em; min-width: 0; margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.stop-distance { font-size: 0.875rem; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .towards, .destination {
   display: -webkit-box;
@@ -141,7 +147,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
   overflow: hidden;
   color: var(--soft);
 }
-.towards { margin-top: 2px; font-size: 14px; }
+.towards { margin-top: 2px; font-size: 0.875rem; }
 
 .departure { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 8px; }
 .departure + .departure { margin-top: 8px; border-top: 1px solid var(--line); }
@@ -153,14 +159,14 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.destination { flex: 1 1 9em; min-width: 0; font-size: 14px; }
+.destination { flex: 1 1 9em; min-width: 0; font-size: 0.875rem; }
 .departure .waits { margin-left: auto; }
 .waits { font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.waits small { font-size: 14px; font-weight: 400; color: var(--soft); }
+.waits small { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 
-.note { padding-top: 6px; font-size: 14px; color: var(--soft); }
+.note { padding-top: 6px; font-size: 0.875rem; color: var(--soft); }
 
-footer { padding: 0 16px 24px; font-size: 13px; color: var(--soft); text-align: center; }
+footer { padding: 0 16px 24px; font-size: 0.8125rem; color: var(--soft); text-align: center; }
 footer a { color: inherit; }
 
 .destination-bar {
@@ -170,7 +176,7 @@ footer a { color: inherit; }
   overflow-x: auto;
   scrollbar-width: none;
 }
-.destination-bar button { flex: none; min-height: 32px; padding: 4px 12px; font-size: 14px; }
+.destination-bar button { flex: none; padding: 4px 14px; font-size: 0.875rem; }
 .destination-bar .recent { color: var(--soft); }
 .destination-bar .where-to { border-style: dashed; }
 .destination-active {
@@ -182,17 +188,18 @@ footer a { color: inherit; }
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 650;
 }
-.destination-active button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: inherit; }
+.destination-active button { min-width: 48px; margin-left: 4px; padding: 0 10px; border: 0; background: transparent; color: inherit; }
 
 .options { background: var(--card); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
-.options-title { margin: 0 0 4px; font-size: 17px; }
+.options-title { margin: 0 0 4px; font-size: 1.0625rem; }
 .option {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   width: 100%;
   padding: 10px 0;
   border: 0;
@@ -202,17 +209,16 @@ footer a { color: inherit; }
   text-align: left;
 }
 .option-badges { display: flex; flex-direction: column; gap: 4px; }
-.option-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.option-body { flex: 1 1 8em; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .option-title { font-weight: 650; }
-.option-detail { font-size: 14px; color: var(--soft); }
-.option-total { font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
-.option-total small { display: block; font-size: 12px; font-weight: 400; color: var(--soft); }
+.option-detail { font-size: 0.875rem; color: var(--soft); }
+.option-total { font-size: 1.25rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.option-total small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--soft); }
 .leave-in { color: var(--ink); }
 .leave-now { color: var(--warn); }
 .walk-badge { background: var(--line); color: var(--ink); }
-.fine-print { font-size: 13px; }
-.stop-code.small { height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; display: inline-block; }
-.waits .missed { color: var(--soft); font-weight: 400; text-decoration: line-through; }
+.fine-print { font-size: 0.8125rem; }
+.stop-code.small { padding: 0.1em 0.45em; font-size: 0.6875rem; display: inline-block; }
 
 
 dialog {
@@ -226,13 +232,13 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / 40%); }
 .picker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.picker-head h2 { margin: 0; font-size: 18px; }
-dialog h3 { margin: 16px 0 6px; font-size: 14px; color: var(--soft); }
+.picker-head h2 { margin: 0; font-size: 1.125rem; }
+dialog h3 { margin: 16px 0 6px; font-size: 0.875rem; color: var(--soft); }
 dialog input {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--card);
   color: var(--ink);
@@ -240,9 +246,9 @@ dialog input {
 }
 .place-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .place-list li { display: flex; gap: 6px; margin-bottom: 6px; }
-.place-list .place { flex: 1; display: flex; align-items: center; gap: 8px; border-radius: 12px; text-align: left; }
+.place-list .place { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-radius: 12px; text-align: left; }
 .place-list .place-name { flex: 1; min-width: 0; }
-.place-list .place-where { font-size: 14px; color: var(--soft); white-space: nowrap; }
+.place-list .place-where { font-size: 0.875rem; color: var(--soft); white-space: nowrap; }
 .place-list .remove { border-radius: 12px; }
 .save-here { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .save-here input { flex: 1 1 100%; }
@@ -276,7 +282,18 @@ html { scroll-padding-top: var(--header-height); }
 
 /* The best trip reads first and largest; the runner-up and the rest stay quieter. */
 .option.hero { border-top: 0; padding-top: 6px; }
-.option.hero .option-title { font-size: 18px; }
-.option.hero .option-total { font-size: 26px; }
+.option.hero .option-title { font-size: 1.125rem; }
+.option.hero .option-total { font-size: 1.625rem; }
 .miss-cost { margin: 6px 0 0; }
-.more-options summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; border-top: 1px solid var(--line); }
+.more-options summary { min-height: 48px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; border-top: 1px solid var(--line); }
+
+.paused-banner {
+  width: 100%;
+  margin-bottom: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+}

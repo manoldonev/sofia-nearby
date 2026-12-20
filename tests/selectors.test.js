@@ -88,7 +88,6 @@ test("live data is usable for five minutes and the notice says why it is missing
   assert.equal(feedUsable({ trips: [], feedTimestamp: NOW - 299 }, NOW), true);
   assert.equal(feedUsable({ trips: [], feedTimestamp: NOW - 301 }, NOW), false);
   assert.equal(feedUsable({ trips: null }, NOW), false);
-  assert.equal(liveDataNotice({ fetching: true, trips: [] }, false), "Updating live data…");
-  assert.equal(liveDataNotice({ fetching: false, trips: [] }, true), "Paused to save data. Tap anywhere to update.");
-  assert.equal(liveDataNotice({ fetching: false, trips: null, feedError: "timed out" }, false), "Live data unavailable. Showing stops only.");
+  assert.equal(liveDataNotice({ fetching: true, trips: [] }), "Updating live data…");
+  assert.equal(liveDataNotice({ fetching: false, trips: null, feedError: "timed out" }), "Live data unavailable. Showing stops only.");
 });
