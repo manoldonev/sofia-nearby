@@ -59,8 +59,8 @@ only `app/`.
 
 **Data use.** The official live feed is one uncompressed file for the whole city, about 0.5 MB.
 The app asks a small Cloudflare Worker (`relay/`) instead. It returns only the trips calling near
-you and your destination, each cut to the stops the app reads, gzipped: by day about 10 KB at the
-edge of the city and 20–30 KB in the center, a few KB at night. Polling stops after two minutes without a touch
+you and your destination, each cut to the stops the app reads, gzipped: by day 5–15 KB away from
+the center and 20–35 KB in it, less at night. Polling stops after two minutes without a touch
 (45 s with Data Saver on); a touch or a return to the app fetches again at once.
 
 **Privacy.** The relay receives your position and destination rounded to 0.01° (about 1 km). It
