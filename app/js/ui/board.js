@@ -1,4 +1,4 @@
-import { announce, html, present } from "./dom.js";
+import { announce, closestTo, html, present } from "./dom.js";
 import { optionList, rememberMoreOptions } from "./options.js";
 import { cardId } from "./parts.js";
 import { patchText, sameShape } from "./patch.js";
@@ -11,7 +11,8 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
   const pinned = document.getElementById("pinned");
   const list = document.getElementById("list");
   list.addEventListener("toggle", (event) => {
-    if (event.target.matches?.(".more-options")) rememberMoreOptions(event.target.open);
+    const target = /** @type {HTMLDetailsElement} */ (event.target);
+    if (target.matches?.(".more-options")) rememberMoreOptions(target.open);
   }, true);
   const status = document.getElementById("status");
   const chips = document.getElementById("chips");
@@ -39,13 +40,13 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
   };
 
   chips.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-radius]");
+    const button = closestTo(event, "button[data-radius]");
     if (button) onRadiusChange(Number(button.dataset.radius));
   });
   refresh.addEventListener("click", onRefresh);
   list.addEventListener("click", (event) => select(event.target));
   list.addEventListener("keydown", (event) => {
-    if ((event.key === "Enter" || event.key === " ") && event.target.closest(".sketch-stop")) {
+    if ((event.key === "Enter" || event.key === " ") && closestTo(event, ".sketch-stop")) {
       event.preventDefault();
       select(event.target);
     }
@@ -91,7 +92,7 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
         board.cards.map((card) => stopCard(card, board)),
         board.quiet.length > 0 && quietSummary(board.quiet, board.cards.length > 0),
       ]);
-      const focused = document.activeElement?.closest?.("[data-option], .sketch-stop, [id]");
+      const focused = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.("[data-option], .sketch-stop, [id]"));
       const focusKey = focused && list.contains(focused) && (
         focused.dataset.option !== undefined ? `[data-option="${CSS.escape(focused.dataset.option)}"]`
           : focused.matches(".sketch-stop") ? `.sketch-stop[data-code="${CSS.escape(focused.dataset.code)}"]`
@@ -107,11 +108,11 @@ export function createView({ radii, onRadiusChange, onRefresh, onSelectStop }) {
           else current[index].replaceWith(node);
         });
       } else list.replaceChildren(...nodes);
-      if (focusKey && !list.contains(document.activeElement)) list.querySelector(focusKey)?.focus({ preventScroll: true });
+      if (focusKey && !list.contains(document.activeElement)) /** @type {HTMLElement | null} */ (list.querySelector(focusKey))?.focus({ preventScroll: true });
     },
 
     focusOptions() {
-      const title = list.querySelector("#options-title");
+      const title = /** @type {HTMLElement | null} */ (list.querySelector("#options-title"));
       title?.focus();
       return Boolean(title);
     },

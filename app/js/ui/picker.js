@@ -1,4 +1,4 @@
-import { announce, classes, html, localName, present } from "./dom.js";
+import { announce, classes, closestTo, html, localName, present } from "./dom.js";
 import { roundDistance, titleCase } from "../core/format.js";
 import { compassPoint, offsetMeters } from "../core/geo.js";
 
@@ -20,12 +20,12 @@ const slotRank = (place) => {
 
 export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemovePlace }) {
   const bar = document.getElementById("destination");
-  const dialog = document.getElementById("picker");
-  const search = document.getElementById("place-search");
+  const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("picker"));
+  const search = /** @type {HTMLInputElement} */ (document.getElementById("place-search"));
   const results = document.getElementById("place-results");
   const saved = document.getElementById("saved-places");
   const saveForm = document.getElementById("save-here");
-  const saveLabel = document.getElementById("save-label");
+  const saveLabel = /** @type {HTMLInputElement} */ (document.getElementById("save-label"));
 
   let shownResults = [];
   let shownChips = [];
@@ -36,7 +36,7 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
     dialog.close();
     onPick(destination);
   };
-  const focusBar = () => bar.querySelector(".where-to")?.focus();
+  const focusBar = () => /** @type {HTMLElement | null} */ (bar.querySelector(".where-to"))?.focus();
   // Saving or removing rebuilt the bar while the dialog was open, so its opener is gone.
   // The close event is queued, so it runs after a pick has already moved focus to the trips.
   dialog.addEventListener("close", () => {
@@ -45,7 +45,7 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
   });
 
   bar.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
+    const button = closestTo(event, "button");
     if (!button) return;
     if (button.dataset.action === "open") {
       search.value = "";
@@ -70,24 +70,24 @@ export function createPicker({ onPick, onClear, onSearch, onSavePlace, onRemoveP
   });
 
   results.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-result]");
+    const button = closestTo(event, "button[data-result]");
     if (!button) return;
     const place = shownResults[Number(button.dataset.result)];
     pick({ label: placeLabel(place), lat: place.lat, lon: place.lon });
   });
 
   saved.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
+    const button = closestTo(event, "button");
     if (!button) return;
     const index = Number(button.dataset.index);
     if (button.dataset.action === "remove") {
       onRemovePlace(index);
-      (saved.querySelector(`[data-index="${index}"]`) ?? saved.querySelector("button") ?? search).focus();
+      /** @type {HTMLElement} */ (saved.querySelector(`[data-index="${index}"]`) ?? saved.querySelector("button") ?? search).focus();
     } else pick(shownPlaces[index]);
   });
 
   saveForm.addEventListener("click", (event) => {
-    const slot = event.target.closest("button[data-slot]")?.dataset.slot;
+    const slot = closestTo(event, "button[data-slot]")?.dataset.slot;
     if (slot) onSavePlace(slot);
   });
 

@@ -8,6 +8,10 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test",
+    "check": "tsc -p jsconfig.json",
     "deploy:relay": "relay/deploy.sh"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
   }
 }

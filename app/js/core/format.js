@@ -38,6 +38,7 @@ export function describeStatus({ updateReady, ...status }) {
   return updateReady ? { ...described, text: `${described.text} · update on next open` } : described;
 }
 
+/** @param {Record<string, any>} status */
 function describeLiveStatus({ accuracy, positionAgeSeconds, locationBlocked, feedError, feedAgeSeconds, stale, paused }) {
   const rough = accuracy > ROUGH_ACCURACY_M;
   const oldFix = positionAgeSeconds !== undefined || Boolean(locationBlocked);

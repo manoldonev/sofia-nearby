@@ -107,7 +107,7 @@ function showDestinations() {
   picker.showDestinations(props);
 }
 
-const feedPaused = (now) => isIdle(state.lastInteraction, now, navigator.connection?.saveData);
+const feedPaused = (now) => isIdle(state.lastInteraction, now, /** @type {any} */ (navigator).connection?.saveData);
 
 function renderStatus(now) {
   showDestinations();

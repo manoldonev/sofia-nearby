@@ -28,3 +28,6 @@ export function announce(text, regionId = "announcer") {
   const region = document.getElementById(regionId);
   if (region) region.textContent = text;
 }
+
+/** @returns {HTMLElement | null} */
+export const closestTo = (event, selector) => /** @type {Element} */ (event.target).closest(selector);
