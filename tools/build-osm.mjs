@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 // The app loads the tiles that overlap its sketch, so the tiling is the app's own.
 import { COORDINATE_SCALE, TILE_DEGREES } from "../app/js/core/tiles.js";
+import { formatJson } from "./json-format.mjs";
 
 const PLACE_FILTERS = [
   "nwr/place=suburb,quarter,neighbourhood,village,locality,square",
@@ -154,13 +155,13 @@ if (!input) {
 const workDir = mkdtempSync(join(tmpdir(), "sofia-osm-"));
 try {
   const places = buildPlaces(osmiumGeoJson(input, PLACE_FILTERS, workDir, "places"));
-  writeFileSync("app/data/places.json", JSON.stringify({ source: "© OpenStreetMap contributors, ODbL", places }) + "\n");
+  writeFileSync("app/data/places.json", formatJson({ source: "© OpenStreetMap contributors, ODbL", places }));
 
   const tiles = buildStreetTiles(osmiumGeoJson(input, [`w/highway=${Object.keys(STREET_KINDS).join(",")}`], workDir, "streets"));
   addAreas(tiles, osmiumGeoJson(input, [AREA_FILTER], workDir, "areas"));
   rmSync("app/data/streets", { recursive: true, force: true });
   mkdirSync("app/data/streets");
-  for (const [tile, content] of tiles) writeFileSync(`app/data/streets/${tile}.json`, JSON.stringify(content));
+  for (const [tile, content] of tiles) writeFileSync(`app/data/streets/${tile}.json`, formatJson(content));
   console.log(`places: ${places.length}; street tiles: ${tiles.size}`);
 } finally {
   rmSync(workDir, { recursive: true, force: true });

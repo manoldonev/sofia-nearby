@@ -82,8 +82,8 @@ fails until you do.
 ### Data refresh
 
 A nightly workflow (`data.yml`) downloads the static GTFS feed, rebuilds `app/data/network.json`
-and `app/data/metro.json`, and, when anything but the date changed, runs the tests, commits, and
-redeploys the site and the relay. By hand:
+and `app/data/metro.json`, and, when something a rider would notice changed, runs the tests,
+commits, and redeploys the site and the relay. By hand:
 
 ```sh
 # Transit: unzip https://gtfs.sofiatraffic.bg/api/v1/static first
@@ -95,6 +95,11 @@ node tools/build-osm.mjs <sofia.osm.pbf>
 ```
 
 The tests fail a month before the metro timetable runs out.
+
+The data files are kept formatted in the repo, one stop, trip or street per line, so a change
+reads as a small diff; the Pages deploy minifies them (`node tools/json-format.mjs`). The nightly
+job commits only when a stop, a line or an upcoming metro trip changed (`tools/data-changed.mjs`),
+not when the feed merely reorders rows or nudges a coordinate.
 
 ### Deploy
 
