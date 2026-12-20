@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeLocationError, describeStatus, formatWaits, titleCase } from "../app/js/format.js";
+import { describeLocationError, describeStatus, formatWaits, titleCase } from "../app/js/core/format.js";
 
 test("stop names in capitals read as title case, after spaces, dots and quotes too", () => {
   assert.equal(titleCase("ПЛ. СВ. НЕДЕЛЯ"), "Пл. Св. Неделя");

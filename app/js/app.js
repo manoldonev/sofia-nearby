@@ -1,31 +1,17 @@
-import { describeLocationError, describeStatus, LocationErrorCode } from "./format.js";
-import { moveBy, offsetMeters } from "./geo.js";
-import { parseTripUpdates } from "./gtfs-realtime.js";
-import { indexMetro } from "./metro.js";
-import { feedIsStale, indexNetwork, isRelayFeed, stopBoard, withStopCodes } from "./model.js";
+import { describeLocationError, describeStatus, LocationErrorCode } from "./core/format.js";
+import { moveBy, offsetMeters } from "./core/geo.js";
+import { parseTripUpdates } from "./core/gtfs-realtime.js";
+import { indexMetro } from "./core/metro.js";
+import { feedIsStale, indexNetwork, stopBoard, withStopCodes } from "./core/model.js";
 import { createPicker } from "./picker.js";
-import { buildPlaceIndex, cleanLabel, destinationLink, parseDestinationLink, searchPlaces } from "./places.js";
+import { buildPlaceIndex, cleanLabel, destinationLink, parseDestinationLink, searchPlaces } from "./core/places.js";
 import { frameHalfExtentMeters, sketchFrame } from "./layout.js";
-import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, positionIsOld, RADII, reaskAfterFetch, roundPoint, samePickerProps, slotPlace, storedFix } from "./session.js";
+import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, positionIsOld, RADII, reaskAfterFetch, samePickerProps, slotPlace, storedFix } from "./session.js";
 import { createStreetLoader, mapFrom, tilesAround } from "./streets.js";
-import { towardOptions, warmTransferHubs } from "./toward.js";
+import { towardOptions, warmTransferHubs } from "./core/toward.js";
 import { createView } from "./view.js";
-
-const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
-// Compressed and cut to the trips near you and your destination; the official feed above is
-// the fallback. Positions are sent rounded to 0.01° (about 1 km).
-const RELAY_URL = "https://sofia-nearby-feed.manol-donev.workers.dev";
-const DataUrl = { NETWORK: "data/network.json", METRO: "data/metro.json", PLACES: "data/places.json", STREETS: "data/streets" };
-const DEFAULT_RADIUS = 500;
-// The origin is shared with every other GitHub Pages site of the account, so keys are prefixed.
-const StorageKey = { RADIUS: "sofia-nearby:radius", PLACES: "sofia-nearby:places", RECENTS: "sofia-nearby:recentDestinations", LAST_FIX: "sofia-nearby:lastFix" };
-const MAX_PLACES = 6;
-const MAX_RECENTS = 3;
-const FEED_REFRESH_MS = 30_000;
-const FEED_TIMEOUT_MS = 15_000;
-const CLOCK_TICK_MS = 10_000;
-const HORIZON_S = 3600;
-const FEED_MIN_AGE_ON_RETURN_S = 20;
+import { CLOCK_TICK_MS, DataUrl, DEFAULT_RADIUS, FEED_MIN_AGE_ON_RETURN_S, FEED_REFRESH_MS, FEED_TIMEOUT_MS, HORIZON_S, MAX_PLACES, MAX_RECENTS, RELAY_URL, StorageKey } from "./config.js";
+import { FEED_URL, isRelayFeed, roundPoint } from "./core/relay-protocol.js";
 
 // Storage throws when the browser blocks it; settings then last only for this visit.
 function readStored(key, fallback) {

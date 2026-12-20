@@ -1,12 +1,11 @@
 // The rules of one visit, kept free of the page so they can be tested: how old a fix is, what
 // the picker offers, when the feed must be asked again and when polling pauses.
-import { distanceMeters } from "./geo.js";
+import { distanceMeters } from "./core/geo.js";
+import { roundPoint } from "./core/relay-protocol.js";
 
 export const RADII = [300, 500, 800];
 // Moving this far from where the relay was asked fetches again.
 export const RELAY_REASK_M = 500;
-// Positions are sent to the relay rounded to 0.01° (about 1 km).
-export const ROUND_DIGITS = 2;
 export const SLOTS = ["Home", "Work"];
 // A fix this recent is drawn at once on launch, marked as old, while GPS settles.
 export const LAST_FIX_MAX_AGE_S = 15 * 60;
@@ -17,8 +16,6 @@ const SLOT_NEAR_M = 400;
 // With the screen left on and untouched, polling stops; Data Saver stops it sooner.
 const IDLE_AFTER_S = 120;
 const IDLE_AFTER_SAVE_DATA_S = 45;
-
-export const roundPoint = ({ lat, lon }) => `${lat.toFixed(ROUND_DIGITS)},${lon.toFixed(ROUND_DIGITS)}`;
 
 export function storedFix(fix, now) {
   const valid = ["lat", "lon", "accuracy", "at"].every((key) => Number.isFinite(fix?.[key]));

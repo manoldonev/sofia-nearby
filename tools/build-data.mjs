@@ -4,7 +4,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { stopCode } from "../app/js/model.js";
+import { stopCode } from "../app/js/core/model.js";
 
 const SURFACE_STOP_PREFIX = /^(A|TB|TM)/;
 const SURFACE_ROUTE_KINDS = { 0: "Tram", 3: "Bus", 11: "Trolley" };

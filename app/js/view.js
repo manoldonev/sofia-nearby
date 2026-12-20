@@ -1,6 +1,6 @@
 import { announce, classes, html, localName, present, svg } from "./dom.js";
-import { firstCatchable, formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./format.js";
-import { offsetMeters, walkSeconds } from "./geo.js";
+import { firstCatchable, formatClock, formatMinutes, formatWaits, roundDistance, titleCase } from "./core/format.js";
+import { offsetMeters, walkSeconds } from "./core/geo.js";
 import { placeBoxes, SKETCH_FRAME } from "./layout.js";
 
 // The sketch is a north-up frame in SVG units, fitted around you and the stops.

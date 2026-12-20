@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AREA_RADIUS_M } from "../relay/filter.js";
-import { offsetMeters } from "../app/js/geo.js";
-import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, RADII, reaskAfterFetch, RELAY_REASK_M, ROUND_DIGITS, roundPoint, samePickerProps, storedFix } from "../app/js/session.js";
+import { AREA_RADIUS_M, ROUND_DIGITS, roundPoint } from "../app/js/core/relay-protocol.js";
+import { offsetMeters } from "../app/js/core/geo.js";
+import { fixTime, isIdle, isOldAt, needsNewArea, pickerProps, RADII, reaskAfterFetch, RELAY_REASK_M, samePickerProps, storedFix } from "../app/js/session.js";
 
 const NOW = 1_800_000_000;
 const home = { label: "Home", lat: 42.6977, lon: 23.3219 };

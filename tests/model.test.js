@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compassPoint, distanceMeters, offsetMeters } from "../app/js/geo.js";
-import { departures, directions, feedIsStale, indexNetwork, nearbyStops, stopBoard, stopCode, withStopCodes } from "../app/js/model.js";
+import { compassPoint, distanceMeters, offsetMeters } from "../app/js/core/geo.js";
+import { departures, directions, feedIsStale, indexNetwork, nearbyStops, stopBoard, stopCode, withStopCodes } from "../app/js/core/model.js";
 
 const NOW = 1_000_000;
 const HORIZON = 3600;

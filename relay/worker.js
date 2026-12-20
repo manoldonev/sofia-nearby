@@ -1,10 +1,10 @@
 // Serves the Sofia live feed to the app compressed and cut to the trips near the asking phone:
 // the official feed is one uncompressed file for the whole city, about 0.5 MB.
 import network from "../app/data/network.json";
-import { parseTripUpdates } from "../app/js/gtfs-realtime.js";
-import { parsePoint, tripsNear } from "./filter.js";
+import { parseTripUpdates } from "../app/js/core/gtfs-realtime.js";
+import { FEED_URL, parsePoint } from "../app/js/core/relay-protocol.js";
+import { tripsNear } from "./filter.js";
 
-const FEED_URL = "https://gtfs.sofiatraffic.bg/api/v1/trip-updates";
 // The official feed is fetched at most this often per worker instance, whoever asks.
 const UPSTREAM_MAX_AGE_MS = 15_000;
 // After a failure the official feed is left alone this long, so a burst of requests during its

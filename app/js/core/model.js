@@ -17,12 +17,12 @@ export function indexNetwork({ asOf, stops, routes }) {
   return { asOf, stops, routes, stopNames: new Map(stops.map((stop) => [stop.code, stop.name])) };
 }
 
-const plausible = (time, now) => Math.abs(time - now) <= PLAUSIBLE_S;
+export const isPlausibleTime = (time, now) => Math.abs(time - now) <= PLAUSIBLE_S;
 
 export function withStopCodes(trips, now) {
   return trips.map(({ routeId, stopTimes }) => ({
     routeId,
-    stops: stopTimes.map(({ stopId, time }) => ({ code: stopCode(stopId), time: plausible(time, now) ? time : 0 })),
+    stops: stopTimes.map(({ stopId, time }) => ({ code: stopCode(stopId), time: isPlausibleTime(time, now) ? time : 0 })),
   }));
 }
 
@@ -126,18 +126,4 @@ export function stopBoard({ network, trips, position, radius, now, horizon }) {
     });
   }
   return { cards, quiet, widened };
-}
-
-// The relay's answer, checked before use: anything else falls back to the official feed.
-const RELAY_MAX_TRIPS = 3000;
-const RELAY_MAX_STOPS_PER_TRIP = 200;
-const isShortText = (value) => typeof value === "string" && value.length <= 24;
-
-// The official feed leaves `routeId` empty on a trip without one; a stop always has an id.
-export function isRelayFeed(body, now) {
-  return Number.isFinite(body?.timestamp) && plausible(body.timestamp, now)
-    && Array.isArray(body.trips) && body.trips.length <= RELAY_MAX_TRIPS
-    && body.trips.every((trip) => isShortText(trip?.routeId)
-      && Array.isArray(trip.stopTimes) && trip.stopTimes.length <= RELAY_MAX_STOPS_PER_TRIP
-      && trip.stopTimes.every((call) => isShortText(call?.stopId) && call.stopId.length > 0 && Number.isFinite(call.time)));
 }

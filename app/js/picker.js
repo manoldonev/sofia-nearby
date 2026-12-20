@@ -1,6 +1,6 @@
 import { announce, classes, html, localName, present } from "./dom.js";
-import { roundDistance, titleCase } from "./format.js";
-import { compassPoint, offsetMeters } from "./geo.js";
+import { roundDistance, titleCase } from "./core/format.js";
+import { compassPoint, offsetMeters } from "./core/geo.js";
 
 function whereFrom(near, place) {
   const offset = offsetMeters(near, place);
