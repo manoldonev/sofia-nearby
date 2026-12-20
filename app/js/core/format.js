@@ -3,10 +3,16 @@ const ROUGH_ACCURACY_M = 100;
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export const LocationErrorCode = { PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 };
 
+// Abbreviations stay in capitals: any word with no vowel and no closing period (НДК, ДКЦ), and
+// these, which have one.
+const ACRONYMS = new Set(["СУ", "ОУ", "СОУ", "УМБАЛ", "МБАЛ", "БАН", "НСА", "ВМА", "УНСС", "НБУ", "ЛТУ", "УАСГ", "МГУ", "ВТУ", "ТЕЦ", "ОДЗ", "АГ"]);
+const isAcronym = (word) => ACRONYMS.has(word) || (word.length >= 2 && /^[БВГДЖЗЙКЛМНПРСТФХЦЧШЩЬ]+$/.test(word));
+
 export const titleCase = (name) =>
   name.toLowerCase()
     .replace(/(^|[\s.\-"(„])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())
-    .replace(/(^|\s)([IVX][ivx]*)(?=\s|$)/g, (_, before, numeral) => before + numeral.toUpperCase());
+    .replace(/(^|\s)([IVX][ivx]*)(?=\s|$)/g, (_, before, numeral) => before + numeral.toUpperCase())
+    .replace(/(?<![А-Яа-я])[А-Яа-я]+(?![А-Яа-я.])/g, (word) => (isAcronym(word.toUpperCase()) ? word.toUpperCase() : word));
 
 export const roundDistance = (meters) => Math.round(meters / 10) * 10;
 

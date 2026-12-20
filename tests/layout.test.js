@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { placeBoxes, SKETCH_FRAME, sketchFrame } from "../app/js/ui/sketch/layout.js";
+import { overlaps, placeBoxes, SKETCH_FRAME, sketchFrame } from "../app/js/ui/sketch/layout.js";
 
 const size = { width: 30, height: 15, frame: { halfWidth: 160, halfHeight: 120 } };
 const overlap = (a, b) => Math.abs(a.x - b.x) < size.width && Math.abs(a.y - b.y) < size.height;
@@ -39,4 +39,10 @@ test("a lone stop beside you does not zoom in to a few meters", () => {
   const near = sketchFrame([{ east: 10, north: 5 }]);
   const far = sketchFrame([{ east: 120, north: 0 }]);
   assert.equal(near.unitsPerMeter, far.unitsPerMeter);
+});
+
+test("a stop box moves off a rectangle another label has taken", () => {
+  const taken = { x1: -20, y1: -10, x2: 60, y2: 5 };
+  const [box] = placeBoxes([{ x: 0, y: 0 }], { width: 38, height: 19, frame: { halfWidth: 160, halfHeight: 120 }, avoid: [taken] });
+  assert.equal(overlaps(taken, { x1: box.x - 19, y1: box.y - 9.5, x2: box.x + 19, y2: box.y + 9.5 }), false);
 });

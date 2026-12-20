@@ -20,12 +20,14 @@ function candidateOffsets(width, height) {
   return offsets;
 }
 
-// `points` are the stops' sketch positions, most important first; `frame` is {halfWidth, halfHeight}.
-export function placeBoxes(points, { width, height, frame }) {
+// `points` are the stops' sketch positions, most important first; `frame` is {halfWidth, halfHeight};
+// `avoid` lists rectangles {x1, y1, x2, y2} already taken by other labels.
+export function placeBoxes(points, { width, height, frame, avoid = [] }) {
   const offsets = candidateOffsets(width, height);
   const boxes = [];
   const inside = (x, y) => Math.abs(x) + width / 2 <= frame.halfWidth - GAP && Math.abs(y) + height / 2 <= frame.halfHeight - GAP;
-  const hitsBox = (x, y) => boxes.some((box) => Math.abs(box.x - x) < width + GAP && Math.abs(box.y - y) < height + GAP);
+  const hitsBox = (x, y) => boxes.some((box) => Math.abs(box.x - x) < width + GAP && Math.abs(box.y - y) < height + GAP)
+    || avoid.some((rect) => overlaps(rect, { x1: x - width / 2 - GAP, y1: y - height / 2 - GAP, x2: x + width / 2 + GAP, y2: y + height / 2 + GAP }));
   const coversSpot = (x, y, own) => points.some((point, index) => index !== own && Math.abs(point.x - x) < width / 2 && Math.abs(point.y - y) < height / 2);
   const clamp = (value, limit) => Math.max(-limit, Math.min(limit, value));
 
@@ -38,6 +40,8 @@ export function placeBoxes(points, { width, height, frame }) {
   }
   return boxes;
 }
+
+export const overlaps = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 
 export const SKETCH_FRAME = { halfWidth: 160, halfHeight: 120 };
 // Room at the frame's edge for a stop's box, and a nudge row beside it.

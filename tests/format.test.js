@@ -7,6 +7,10 @@ test("stop names in capitals read as title case, after spaces, dots and quotes t
   assert.equal(titleCase("Ж.К. КРАСНА ПОЛЯНА"), "Ж.К. Красна Поляна");
   assert.equal(titleCase("КВ. МАНАСТИРСКИ ЛИВАДИ - ЗАПАД"), "Кв. Манастирски Ливади - Запад");
   assert.equal(titleCase("СЕРДИКА II"), "Сердика II");
+  assert.equal(titleCase("НДК"), "НДК");
+  assert.equal(titleCase("СУ СВ.КЛИМЕНТ ОХРИДСКИ"), "СУ Св.Климент Охридски");
+  assert.equal(titleCase("УМБАЛ СВ. АННА"), "УМБАЛ Св. Анна");
+  assert.equal(titleCase("БЛ. 52"), "Бл. 52");
 });
 
 const waitTexts = ({ parts, showMinuteUnit }) => ({ text: parts.map((part) => part.text).join(" · "), showMinuteUnit });
